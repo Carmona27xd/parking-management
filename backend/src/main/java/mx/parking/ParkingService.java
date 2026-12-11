@@ -56,14 +56,12 @@ public class ParkingService {
         if (occupied >= config.capacity()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El estacionamiento está lleno.");
         }
-        Stay stay = db.sql("""
-                INSERT INTO stay (plate, entered_at, hourly_rate, entered_by_user_id)
-                VALUES (:plate, :enteredAt, :rate, :actor) RETURNING *
+        return db.sql("""
+                INSERT INTO stay (plate, entered_at, hourly_rate)
+                VALUES (:plate, :enteredAt, :rate) RETURNING *
                 """)
                 .param("plate", plate).param("enteredAt", now())
-                .param("rate", config.hourlyRate()).param("actor", actor()).query(Stay.class).single();
-        audit("STAY_ENTERED", stay.id());
-        return stay;
+                .param("rate", config.hourlyRate()).query(Stay.class).single();
     }
 
     @Transactional
@@ -79,21 +77,9 @@ public class ParkingService {
         OffsetDateTime exitTime = now.isBefore(stay.enteredAt()) ? stay.enteredAt() : now;
         BigDecimal amount = stay.hourlyRate().multiply(BigDecimal.valueOf(
                 billedHours(Duration.between(stay.enteredAt(), exitTime))));
-        Stay exited = db.sql("UPDATE stay SET exited_at = :exitTime, amount = :amount, exited_by_user_id = :actor WHERE id = :id RETURNING *")
+        return db.sql("UPDATE stay SET exited_at = :exitTime, amount = :amount WHERE id = :id RETURNING *")
                 .param("exitTime", exitTime).param("amount", amount).param("id", id)
-                .param("actor", actor()).query(Stay.class).single();
-        audit("STAY_EXITED", id);
-        return exited;
-    }
-
-    private long actor() {
-        String name = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getName();
-        return db.sql("SELECT id FROM app_user WHERE username = :name").param("name", name).query(Long.class).single();
-    }
-
-    private void audit(String action, long stayId) {
-        db.sql("INSERT INTO audit_event (actor_user_id, action, target_stay_id) VALUES (:actor, :action, :stay)")
-            .param("actor", actor()).param("action", action).param("stay", stayId).update();
+                .query(Stay.class).single();
     }
 
     private static long billedHours(Duration duration) {

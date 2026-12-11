@@ -12,8 +12,6 @@ permissions:
 jobs:
   parking-flow:
     runs-on: ubuntu-latest
-    env:
-      PARKING_ADMIN_PASSWORD: ci-only-password-12345
     steps:
       - uses: actions/checkout@v6
       - name: Build Vue and Spring Boot, start PostgreSQL

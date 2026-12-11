@@ -20,8 +20,7 @@ h2 { margin: 0 0 16px; font-size: 1.2rem; }
 .panel { margin-bottom: 12px; padding: 20px; background: #fff; border: 1px solid #d8e2eb; border-radius: 12px; }
 label { display: block; margin-bottom: 6px; font-weight: 600; }
 .entry-fields { display: flex; flex-wrap: wrap; gap: 8px; }
-input, button, select { font: inherit; border-radius: 8px; padding: 9px 14px; min-height: 42px; }
-form > input, form > select { display: block; margin-bottom: 12px; }
+input, button { font: inherit; border-radius: 8px; padding: 9px 14px; min-height: 42px; }
 input { max-width: 100%; border: 1px solid #8195a5; }
 button { background: #165b49; color: #fff; border: 1px solid #165b49; font-weight: 650; cursor: pointer; }
 button.secondary { color: #165b49; background: #fff; }
