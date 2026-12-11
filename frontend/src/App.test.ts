@@ -3,6 +3,8 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App.vue'
 
+vi.mock('./auth', () => ({ csrfHeaders: vi.fn().mockResolvedValue({}) }))
+
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())
 

@@ -39,25 +39,32 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, JdbcClient db) throws Exception {
         return http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
-                        .requestMatchers("/api/parking/**").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/parking/**").authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(
                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .requestCache(cache -> cache.disable())
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/parking/**"))
                 .formLogin(login -> login
                         .loginPage("/api/auth/login")
                         .loginProcessingUrl("/api/auth/login")
-                        .successHandler((request, response, authentication) ->
-                                response.setStatus(HttpStatus.NO_CONTENT.value()))
-                        .failureHandler((request, response, exception) ->
-                                response.setStatus(HttpStatus.UNAUTHORIZED.value())))
+                        .successHandler((request, response, authentication) -> {
+                            db.sql("INSERT INTO login_event (username_attempted, user_id, successful) SELECT :name, id, true FROM app_user WHERE username = :name")
+                                    .param("name", authentication.getName()).update();
+                            response.setStatus(HttpStatus.NO_CONTENT.value());
+                        })
+                        .failureHandler((request, response, exception) -> {
+                            String name = request.getParameter("username");
+                            db.sql("INSERT INTO login_event (username_attempted, successful) VALUES (:name, false)")
+                                    .param("name", name == null ? "" : name).update();
+                            response.setStatus(HttpStatus.UNAUTHORIZED.value());
+                        }))
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
                         .logoutSuccessHandler((request, response, authentication) ->

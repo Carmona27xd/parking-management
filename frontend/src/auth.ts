@@ -10,7 +10,7 @@ export async function currentUser(): Promise<SessionUser | null> {
   return response.json()
 }
 
-async function csrfHeaders(): Promise<Record<string, string>> {
+export async function csrfHeaders(): Promise<Record<string, string>> {
   const response = await fetch('/api/auth/csrf')
   if (!response.ok) throw new Error('No se pudo preparar la solicitud. Intenta de nuevo.')
   const { headerName, token } = await response.json()

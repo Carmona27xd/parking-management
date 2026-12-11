@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parkingRequest } from './api'
 
+vi.mock('./auth', () => ({ csrfHeaders: vi.fn().mockResolvedValue({}) }))
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('parkingRequest', () => {

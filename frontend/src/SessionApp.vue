@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import App from './App.vue'
 import { currentUser, signIn, signOut, type SessionUser } from './auth'
 
@@ -46,7 +46,9 @@ function logout() {
   })
 }
 
-onMounted(restoreSession)
+function expireSession() { user.value = null; error.value = 'La sesión terminó. Inicia sesión nuevamente.' }
+onMounted(() => { window.addEventListener('session-expired', expireSession); return restoreSession() })
+onUnmounted(() => window.removeEventListener('session-expired', expireSession))
 </script>
 
 <template>
@@ -62,7 +64,7 @@ onMounted(restoreSession)
   <div v-if="error" class="shell">
     <p class="message error" role="alert">{{ error }}</p>
   </div>
-  <App v-if="user" />
+  <App v-if="user" :user="user" />
   <main v-else class="shell">
     <template v-if="user === undefined">
       <p v-if="busy" role="status">Comprobando sesión…</p>

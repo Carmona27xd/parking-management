@@ -74,6 +74,17 @@ it('restaura una sesión existente al abrir la aplicación', async () => {
   expect(view.find('form').exists()).toBe(false)
 })
 
+it('descarta la operación cuando una solicitud detecta una sesión vencida', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json(account))
+  const view = openApp()
+  await flushPromises()
+  window.dispatchEvent(new Event('session-expired'))
+  await flushPromises()
+  expect(view.get('h1').text()).toBe('Iniciar sesión')
+  expect(view.text()).not.toContain('Operación')
+  expect(view.get('[role="alert"]').text()).toContain('La sesión terminó.')
+})
+
 it('muestra el error de credenciales y borra la contraseña', async () => {
   fetchMock.mockResolvedValueOnce(status(401)).mockResolvedValueOnce(csrf('token')).mockResolvedValueOnce(status(401))
   const view = openApp()
