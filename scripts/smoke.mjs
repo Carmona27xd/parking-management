@@ -34,6 +34,13 @@ async function post(path, data, status) {
   assert.equal(response.status, status, JSON.stringify(body))
   return body
 }
+async function configure(data, status = 200) {
+  const response = await request('/api/admin/config', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...csrf }, body: JSON.stringify(data),
+  })
+  assert.equal(response.status, status, await response.clone().text())
+  return response
+}
 
 const deadline = Date.now() + 60_000
 let initial
@@ -60,6 +67,8 @@ assert.equal((await request('/api/parking/stays', { method: 'POST', headers: { '
 await signIn(operator, operatorPassword)
 assert.equal((await request('/api/admin/users')).status, 403)
 assert.equal((await request('/api/admin/audit')).status, 403)
+assert.equal((await request('/api/admin/config')).status, 403)
+await configure({ capacity: 100, hourlyRate: 1 }, 403)
 const home = await fetch(base)
 assert.equal(home.status, 200)
 assert.match(await home.text(), /Estacionamiento/)
@@ -70,6 +79,27 @@ await post('/stays', { plate }, 409)
 const during = await (await request('/api/parking')).json()
 assert.equal(during.active.length, initial.active.length + 1)
 
+await signIn('admin', process.env.PARKING_ADMIN_PASSWORD)
+const originalConfig = await (await request('/api/admin/config')).json()
+for (const invalid of [
+  { capacity: 0, hourlyRate: 25 }, { capacity: 1.5, hourlyRate: 25 },
+  { capacity: null, hourlyRate: 25 }, { capacity: 12, hourlyRate: null },
+  { capacity: 12, hourlyRate: 0 }, { capacity: 12, hourlyRate: 1.001 },
+  { capacity: 12, hourlyRate: 100000000 }, { capacity: 2147483648, hourlyRate: 25 },
+]) await configure(invalid, 400)
+const second = await post('/stays', { plate: plate + 'B' }, 201)
+const occupied = initial.active.length + 2
+await configure({ capacity: occupied - 1, hourlyRate: 37.50 }, 409)
+assert.deepEqual(await (await request('/api/admin/config')).json(), originalConfig)
+await configure({ capacity: occupied, hourlyRate: 37.50 })
+await post('/stays', { plate: plate + 'C' }, 409)
+const secondExit = await post('/stays/' + second.id + '/exit', {}, 200)
+assert.equal(secondExit.amount, second.hourlyRate)
+const newRateStay = await post('/stays', { plate: plate + 'C' }, 201)
+assert.equal(newRateStay.hourlyRate, 37.50)
+assert.equal((await post('/stays/' + newRateStay.id + '/exit', {}, 200)).amount, 37.50)
+await signIn(operator, operatorPassword)
+
 const exited = await post('/stays/' + entered.id + '/exit', {}, 200)
 assert.equal(exited.amount, entered.hourlyRate)
 assert.ok(exited.exitedAt)
@@ -79,9 +109,18 @@ const after = await (await request('/api/parking')).json()
 assert.equal(after.active.length, initial.active.length)
 assert.ok(after.recent.some(stay => stay.id === entered.id))
 await signIn('admin', process.env.PARKING_ADMIN_PASSWORD)
+const auditBeforeNoop = await (await request('/api/admin/audit')).json()
+await configure({ capacity: occupied, hourlyRate: 37.50 })
+assert.equal((await (await request('/api/admin/audit')).json()).length, auditBeforeNoop.length)
+await configure(originalConfig)
 const audit = await (await request('/api/admin/audit')).json()
+const configEvent = audit.find(event => event.action === 'CONFIG_UPDATED' && JSON.parse(event.new_config).hourlyRate === 37.50)
+assert.ok(configEvent)
+assert.equal(configEvent.actor, 'admin')
+assert.deepEqual(JSON.parse(configEvent.previous_config), originalConfig)
+assert.equal(JSON.parse(configEvent.new_config).capacity, occupied)
 assert.ok(audit.some(event => event.action === 'STAY_ENTERED' && event.actor === operator && event.target_stay_id === entered.id))
 assert.ok(audit.some(event => event.action === 'STAY_EXITED' && event.actor === operator && event.target_stay_id === entered.id))
 assert.equal((await request('/api/auth/logout', { method: 'POST', headers: csrf })).status, 204)
 assert.equal((await request('/api/parking')).status, 401)
-console.log('Sesiones, roles, CSRF, auditoría y flujo de estacionamiento verificados.')
+console.log('Sesiones, roles, CSRF, auditoría, capacidad, tarifas y conservación de la tarifa original verificados.')

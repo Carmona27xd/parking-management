@@ -24,6 +24,45 @@ public class ParkingService {
     }
 
     public record Config(int capacity, BigDecimal hourlyRate) {}
+    public record ConfigChange(BigDecimal capacity, BigDecimal hourlyRate) {}
+
+    @Transactional(readOnly = true)
+    public Config configuration() {
+        return db.sql("SELECT capacity, hourly_rate FROM parking_config WHERE id").query(Config.class).single();
+    }
+
+    @Transactional
+    public Config configure(ConfigChange change) {
+        int capacity;
+        try {
+            capacity = change.capacity().intValueExact();
+        } catch (ArithmeticException | NullPointerException invalid) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La capacidad debe ser un entero positivo.");
+        }
+        BigDecimal rate = change.hourlyRate();
+        if (capacity <= 0 || rate == null || rate.signum() <= 0
+                || rate.compareTo(new BigDecimal("99999999.99")) > 0 || rate.stripTrailingZeros().scale() > 2) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ingresa una capacidad positiva y una tarifa entre 0.01 y 99999999.99 MXN, con máximo dos decimales.");
+        }
+        // Use the same lock as admissions to keep capacity consistent with concurrent arrivals.
+        Config previous = db.sql("SELECT capacity, hourly_rate FROM parking_config WHERE id FOR UPDATE").query(Config.class).single();
+        long occupied = db.sql("SELECT count(*) FROM stay WHERE exited_at IS NULL").query(Long.class).single();
+        if (capacity < occupied) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La capacidad no puede ser menor que los vehículos dentro (" + occupied + ").");
+        }
+        if (previous.capacity() == capacity && previous.hourlyRate().compareTo(rate) == 0) return previous;
+        db.sql("UPDATE parking_config SET capacity = :capacity, hourly_rate = :rate WHERE id")
+            .param("capacity", capacity).param("rate", rate).update();
+        db.sql("""
+            INSERT INTO audit_event (actor_user_id, action, target_config_id, previous_config, new_config)
+            VALUES (:actor, 'CONFIG_UPDATED', true,
+                jsonb_build_object('capacity', :oldCapacity, 'hourlyRate', :oldRate),
+                jsonb_build_object('capacity', :capacity, 'hourlyRate', :rate))
+            """)
+            .param("actor", actor()).param("oldCapacity", previous.capacity()).param("oldRate", previous.hourlyRate())
+            .param("capacity", capacity).param("rate", rate).update();
+        return new Config(capacity, rate);
+    }
 
     public record Stay(long id, String plate, OffsetDateTime enteredAt, OffsetDateTime exitedAt,
                        BigDecimal hourlyRate, BigDecimal amount) {}

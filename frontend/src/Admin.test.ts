@@ -33,6 +33,28 @@ it.each(['OPERATOR', 'MANAGER'])('oculta administración al rol %s', async role 
   const view = mount(App, { props: { user: { username: 'operator', roles: [role] } } })
   await flushPromises()
   expect(view.find('#new-user').exists()).toBe(false)
+  expect(view.find('#capacity').exists()).toBe(false)
   expect(accountRequest).not.toHaveBeenCalled()
   expect(view.find('#plate').exists()).toBe(true)
+})
+
+it('actualiza el resumen y muestra los valores del cambio en auditoría al guardar configuración', async () => {
+  const initial = { capacity: 12, hourlyRate: 25, active: [], recent: [] }
+  const updated = { ...initial, capacity: 20, hourlyRate: 35.5 }
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json(initial)).mockResolvedValueOnce(Response.json(updated)))
+  vi.mocked(accountRequest).mockResolvedValueOnce([]).mockResolvedValueOnce([])
+    .mockResolvedValueOnce({ capacity: 20, hourlyRate: 35.5 }).mockResolvedValueOnce([])
+    .mockResolvedValueOnce([{ id: 1, occurred_at: '2026-12-11T12:00:00Z', actor: 'admin', action: 'CONFIG_UPDATED', target_config_id: true,
+      previous_config: JSON.stringify({ capacity: 12, hourlyRate: 25 }), new_config: JSON.stringify({ capacity: 20, hourlyRate: 35.5 }) }])
+  const view = mount(App, { props: { user: { username: 'admin', roles: ['ADMIN'] } } })
+  await flushPromises()
+  await view.get('#capacity').setValue(20)
+  await view.get('#hourly-rate').setValue(35.5)
+  view.get('#capacity').element.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  await flushPromises()
+  expect(view.get('.summary').text()).toContain('0 / 20')
+  expect(view.get('.summary').text()).toContain('35.50')
+  expect(view.text()).toContain('Configuración actualizada')
+  expect(view.text()).toContain('12 lugares')
+  expect(view.text()).toContain('20 lugares')
 })
