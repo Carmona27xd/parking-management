@@ -14,7 +14,14 @@ import org.springframework.web.server.ResponseStatusException;
 class AccountsController {
     private final JdbcClient db;
     private final PasswordEncoder passwords;
-    AccountsController(JdbcClient db, PasswordEncoder passwords) { this.db = db; this.passwords = passwords; }
+    private final ParkingService parking;
+    AccountsController(JdbcClient db, PasswordEncoder passwords, ParkingService parking) {
+        this.db = db; this.passwords = passwords; this.parking = parking;
+    }
+    @GetMapping("/api/admin/config") ParkingService.Config configuration() { return parking.configuration(); }
+    @PostMapping("/api/admin/config") ParkingService.Config configure(@RequestBody ParkingService.ConfigChange change) {
+        return parking.configure(change);
+    }
     record Account(long id, String username, String role, boolean active) {}
     record NewAccount(String username, String password, String role) {}
     @ExceptionHandler(ResponseStatusException.class)
@@ -40,6 +47,6 @@ class AccountsController {
         return account;
     }
     @GetMapping("/api/admin/audit") List<java.util.Map<String, Object>> audit() {
-        return db.sql("SELECT e.id, e.occurred_at, u.username AS actor, e.action, e.target_user_id, e.target_stay_id FROM audit_event e JOIN app_user u ON u.id = e.actor_user_id ORDER BY e.id DESC LIMIT 100").query().listOfRows();
+        return db.sql("SELECT e.id, e.occurred_at, u.username AS actor, e.action, e.target_user_id, e.target_stay_id, e.target_config_id, e.previous_config::text, e.new_config::text FROM audit_event e JOIN app_user u ON u.id = e.actor_user_id ORDER BY e.id DESC LIMIT 100").query().listOfRows();
     }
 }

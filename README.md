@@ -19,7 +19,7 @@ La contraseña inicial debe tener al menos 12 caracteres y como máximo 72 bytes
 
 Todas las operaciones de la API requieren sesión. Las contraseñas se almacenan con BCrypt; las operaciones que modifican datos requieren un token CSRF. El cierre de sesión invalida la sesión del servidor.
 
-- Administrador (`ADMIN`): opera el estacionamiento, crea y consulta usuarios y ve las últimas 100 acciones de auditoría.
+- Administrador (`ADMIN`): opera el estacionamiento, configura capacidad y tarifa, crea y consulta usuarios y ve las últimas 100 acciones de auditoría.
 - Operador (`OPERATOR`): registra entradas y salidas y consulta el panel.
 - Encargado (`MANAGER`): por ahora tiene los mismos permisos operativos que el operador; se conserva el rol definido en el esquema para etapas posteriores.
 
@@ -28,6 +28,18 @@ La pantalla del administrador permite crear cuentas y asignarles un rol. Cada en
 Registra `ABC-123`, comprueba que baja la disponibilidad y registra la salida. La app guarda la estancia y el importe en PostgreSQL. Para este hito, el sistema empieza con 12 plazas y una cuota de 25 MXN por hora iniciada, con mínimo de una hora. La salida registra el importe calculado.
 
 `docker compose down` detiene los servicios y conserva la base de datos.
+
+## Capacidad y tarifa
+
+Con sesión de administrador, abre **Configuración del estacionamiento**, captura la capacidad total y la tarifa por hora iniciada en MXN y pulsa **Guardar configuración**. El panel actualiza la ocupación, la disponibilidad y la tarifa después de guardar.
+
+- La capacidad debe ser un entero positivo y no puede quedar por debajo de los vehículos dentro. Puede igualar la ocupación; en ese caso no se admiten entradas hasta que se libere un lugar.
+- La tarifa debe estar entre 0.01 y 99999999.99 MXN, con máximo dos decimales.
+- El cambio de tarifa solo afecta nuevas entradas. Por ejemplo, un vehículo que entró con tarifa de 25 MXN conserva esa tarifa aunque se cambie a 35 MXN antes de su salida.
+- Cada cambio registra al administrador, la fecha y los valores anteriores y nuevos en la auditoría. Guardar los mismos valores no genera otro evento.
+- La actualización usa el mismo bloqueo de base de datos que las entradas para evitar exceder la capacidad ante operaciones simultáneas. Operadores y encargados pueden consultar la tarifa vigente en el panel, pero no modificar la configuración.
+
+Los valores persisten en PostgreSQL. La migración `V3__configuration_audit.sql` amplía la auditoría sin modificar las migraciones anteriores ni las estancias existentes.
 
 ## Verificaciones
 
@@ -41,7 +53,7 @@ Con Compose activo, puedes reproducir la comprobación en un contenedor de Node:
 docker compose run --rm smoke
 ```
 
-El sistema está limitado a uso local. La administración de tarifas desde la web y el despliegue corresponden a etapas posteriores. La prueba HTTP también verifica acceso sin sesión, permisos del operador, protección CSRF, auditoría y cierre de sesión.
+El sistema está limitado a uso local; el despliegue corresponde a una etapa posterior. La prueba HTTP también verifica acceso sin sesión, permisos del operador, protección CSRF, auditoría, cierre de sesión, validación de configuración, cupo lleno y conservación de la tarifa original. La prueba cambia temporalmente capacidad y tarifa y restaura sus valores al finalizar correctamente.
 
 ## Migraciones de PostgreSQL
 
