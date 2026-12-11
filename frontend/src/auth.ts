@@ -1,51 +1,40 @@
-export interface Session { username: string; role: string }
-let csrf: { headerName: string; token: string } | undefined
-export function resetCsrf(): void { csrf = undefined }
-
-export async function csrfHeaders(): Promise<Record<string, string>> {
-  if (!csrf) {
-    const response = await fetch('/api/auth/csrf')
-    if (!response.ok) throw new Error('No se pudo iniciar la sesión segura.')
-    csrf = await response.json()
-  }
-  return { [csrf!.headerName]: csrf!.token }
+export interface SessionUser {
+  username: string
+  roles: string[]
 }
 
-export async function accountRequest<T>(path: string, body?: object): Promise<T> {
-  const response = await fetch('/api' + path, body === undefined ? undefined : {
-    method: 'POST', headers: { 'Content-Type': 'application/json', ...await csrfHeaders() },
-    body: JSON.stringify(body),
-  })
-  if (!response.ok) {
-    if (response.status === 401) {
-      resetCsrf()
-      window.dispatchEvent(new Event('session-expired'))
-      throw new Error('La sesión terminó. Inicia sesión nuevamente.')
-    }
-    const problem = await response.json().catch(() => null)
-    throw new Error(problem?.detail ?? problem?.message ?? 'No se pudo completar la solicitud.')
-  }
-  return response.json()
-}
-
-export async function currentSession(): Promise<Session | undefined> {
+export async function currentUser(): Promise<SessionUser | null> {
   const response = await fetch('/api/auth/me')
-  if (response.status === 401) return undefined
+  if (response.status === 401) return null
   if (!response.ok) throw new Error('No se pudo consultar la sesión.')
   return response.json()
 }
 
-export async function login(username: string, password: string): Promise<void> {
-  const response = await fetch('/api/auth/login', {
-    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...await csrfHeaders() },
-    body: new URLSearchParams({ username, password }).toString(),
-  })
-  csrf = undefined
-  if (!response.ok) throw new Error(response.status === 401 ? 'Usuario o contraseña incorrectos.' : 'No se pudo iniciar sesión.')
+export async function csrfHeaders(): Promise<Record<string, string>> {
+  const response = await fetch('/api/auth/csrf')
+  if (!response.ok) throw new Error('No se pudo preparar la solicitud. Intenta de nuevo.')
+  const { headerName, token } = await response.json()
+  return { [headerName]: token }
 }
 
-export async function logout(): Promise<void> {
-  const response = await fetch('/api/auth/logout', { method: 'POST', headers: await csrfHeaders() })
-  csrf = undefined
-  if (!response.ok) throw new Error('No se pudo cerrar sesión.')
+export async function signIn(username: string, password: string): Promise<SessionUser> {
+  const response = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: await csrfHeaders(),
+    body: new URLSearchParams({ username, password }),
+  })
+  if (response.status === 401) throw new Error('Usuario o contraseña incorrectos.')
+  if (!response.ok) throw new Error('No se pudo iniciar sesión. Intenta de nuevo.')
+
+  const user = await currentUser()
+  if (!user) throw new Error('No se pudo confirmar el inicio de sesión.')
+  return user
+}
+
+export async function signOut(): Promise<void> {
+  const response = await fetch('/api/auth/logout', {
+    method: 'POST',
+    headers: await csrfHeaders(),
+  })
+  if (!response.ok) throw new Error('No se pudo cerrar sesión. Intenta de nuevo.')
 }

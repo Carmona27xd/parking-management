@@ -21,7 +21,7 @@ async function token() {
 async function signIn(username, password) {
   await token()
   const response = await request('/api/auth/login', { method: 'POST', headers: { ...csrf, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ username, password }).toString() })
-  assert.equal(response.status, 200)
+  assert.equal(response.status, 204)
   await token()
 }
 async function post(path, data, status) {
@@ -82,6 +82,6 @@ await signIn('admin', process.env.PARKING_ADMIN_PASSWORD)
 const audit = await (await request('/api/admin/audit')).json()
 assert.ok(audit.some(event => event.action === 'STAY_ENTERED' && event.actor === operator && event.target_stay_id === entered.id))
 assert.ok(audit.some(event => event.action === 'STAY_EXITED' && event.actor === operator && event.target_stay_id === entered.id))
-assert.equal((await request('/api/auth/logout', { method: 'POST', headers: csrf })).status, 200)
+assert.equal((await request('/api/auth/logout', { method: 'POST', headers: csrf })).status, 204)
 assert.equal((await request('/api/parking')).status, 401)
 console.log('Sesiones, roles, CSRF, auditoría y flujo de estacionamiento verificados.')

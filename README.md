@@ -13,7 +13,7 @@ docker compose up --build -d
 
 Abre [http://localhost:8080](http://localhost:8080) e inicia sesión con el usuario `admin` y la contraseña configurada. El primer arranque compila Java y Vue, inicia PostgreSQL y aplica las migraciones de Flyway. Java, Maven y Node.js se usan dentro de los contenedores. Si el puerto está ocupado, define `PARKING_PORT` antes de levantar Compose.
 
-La contraseña inicial debe tener al menos 12 caracteres y como máximo 72 bytes UTF-8. Solo se utiliza para crear el primer administrador si no existen usuarios; cambiar la variable no cambia una contraseña ya guardada. No guardes contraseñas reales en el repositorio.
+La contraseña inicial debe tener al menos 12 caracteres y como máximo 72 bytes UTF-8. Solo se utiliza para crear el primer administrador si no existe un administrador; cambiar la variable no cambia una contraseña ya guardada. No guardes contraseñas reales en el repositorio.
 
 ## Usuarios y auditoría
 

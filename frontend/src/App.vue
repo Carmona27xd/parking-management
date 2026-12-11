@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { parkingRequest } from './api'
-import { accountRequest, currentSession, login, logout, resetCsrf, type Session } from './auth'
+import { accountRequest } from './admin'
+import type { SessionUser } from './auth'
+const props = defineProps<{ user?: SessionUser }>()
+const session = computed(() => props.user ? { username: props.user.username, role: props.user.roles.includes('ADMIN') ? 'ADMIN' : props.user.roles[0] } : undefined)
 
 interface Stay {
   id: number
@@ -23,39 +26,17 @@ const plate = ref('')
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
-const session = ref<Session>()
-const username = ref('')
-const password = ref('')
 const accounts = ref<{ id: number; username: string; role: string }[]>([])
 const audit = ref<{ id: number; occurred_at: string; actor: string; action: string; target_user_id: number | null; target_stay_id: number | null }[]>([])
 const newUsername = ref('')
 const newPassword = ref('')
 const newRole = ref('OPERATOR')
-
-function expireSession() {
-  resetCsrf()
-  session.value = undefined; dashboard.value = undefined; accounts.value = []; audit.value = []
-  plate.value = ''; password.value = ''; newPassword.value = ''; newUsername.value = ''
-}
+const actionLabels: Record<string, string> = { USER_CREATED: 'Usuario creado', STAY_ENTERED: 'Entrada registrada', STAY_EXITED: 'Salida registrada' }
 
 async function loadAdmin() {
   if (session.value?.role !== 'ADMIN') return
   accounts.value = await accountRequest('/admin/users')
   audit.value = await accountRequest('/admin/audit')
-}
-
-function signIn() {
-  return run(async () => {
-    await login(username.value, password.value)
-    password.value = ''
-    session.value = await currentSession()
-    await refresh()
-    await loadAdmin()
-  })
-}
-
-function signOut() {
-  return run(async () => { await logout(); expireSession() })
 }
 
 function createAccount() {
@@ -106,33 +87,14 @@ function registerExit(id: number) {
   })
 }
 
-onMounted(() => {
-  window.addEventListener('session-expired', expireSession)
-  return run(async () => {
-    session.value = await currentSession()
-    if (session.value) { await refresh(); await loadAdmin() }
-  })
-})
-onUnmounted(() => window.removeEventListener('session-expired', expireSession))
+onMounted(() => run(async () => { await refresh(); await loadAdmin() }))
 </script>
 
 <template>
-  <header class="topbar"><div class="shell brand"><span aria-hidden="true">P</span> Estacionamiento</div></header>
   <main class="shell">
     <h1>Operación</h1>
     <p v-if="error" class="message error" role="alert">{{ error }}</p>
     <p v-if="notice" class="message notice" role="status">{{ notice }}</p>
-    <section v-if="!session && !busy" class="panel">
-      <h2>Iniciar sesión</h2>
-      <form @submit.prevent="signIn">
-        <label for="username">Usuario</label>
-        <input id="username" v-model="username" autocomplete="username" required maxlength="80">
-        <label for="password">Contraseña</label>
-        <input id="password" v-model="password" type="password" autocomplete="current-password" required>
-        <button :disabled="busy">Iniciar sesión</button>
-      </form>
-    </section>
-    <p v-if="session">{{ session.username }} · {{ session.role }} <button :disabled="busy" @click="signOut">Cerrar sesión</button></p>
     <template v-if="dashboard">
       <div class="summary">
         <div><span>Lugares disponibles</span><strong>{{ dashboard.capacity - dashboard.active.length }}</strong></div>
@@ -166,7 +128,7 @@ onUnmounted(() => window.removeEventListener('session-expired', expireSession))
         <p v-if="!audit.length" class="muted">Sin movimientos.</p>
         <div v-else class="table-wrap"><table>
           <thead><tr><th>Fecha</th><th>Responsable</th><th>Acción</th><th>Referencia</th></tr></thead>
-          <tbody><tr v-for="event in audit" :key="event.id"><td>{{ date.format(new Date(event.occurred_at)) }}</td><td>{{ event.actor }}</td><td>{{ ({ USER_CREATED: 'Usuario creado', STAY_ENTERED: 'Entrada registrada', STAY_EXITED: 'Salida registrada' } as Record<string, string>)[event.action] ?? event.action }}</td><td>{{ event.target_stay_id ? 'Estancia ' + event.target_stay_id : 'Usuario ' + event.target_user_id }}</td></tr></tbody>
+          <tbody><tr v-for="event in audit" :key="event.id"><td>{{ date.format(new Date(event.occurred_at)) }}</td><td>{{ event.actor }}</td><td>{{ actionLabels[event.action] ?? event.action }}</td><td>{{ event.target_stay_id ? 'Estancia ' + event.target_stay_id : 'Usuario ' + event.target_user_id }}</td></tr></tbody>
         </table></div>
       </section>
       <section class="panel">
