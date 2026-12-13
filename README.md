@@ -1,6 +1,6 @@
 # Estacionamiento
 
-App web de portafolio para operar un estacionamiento de una sucursal. Incluye entrada por placa, ocupación, salida, historial reciente, acceso por roles y auditoría de operaciones.
+App web de portafolio para operar un estacionamiento de una sucursal. Incluye entrada por placa, ocupación, cobro y salida, turnos de caja, comprobantes, historial reciente, acceso por roles y auditoría de operaciones.
 
 ## Arranque local
 
@@ -25,7 +25,7 @@ Todas las operaciones de la API requieren sesión. Las contraseñas se almacenan
 
 La pantalla del administrador permite crear cuentas y asignarles un rol. Cada entrada y salida guarda el usuario responsable y un evento de auditoría dentro de la misma transacción. La creación de usuarios también se audita; los intentos de acceso exitosos y fallidos se guardan en `login_event`. Las estancias previas conservan sus responsables vacíos. La edición, desactivación y recuperación de contraseñas quedan para una entrega posterior.
 
-Registra `ABC-123`, comprueba que baja la disponibilidad y registra la salida. La app guarda la estancia y el importe en PostgreSQL. Para este hito, el sistema empieza con 12 plazas y una cuota de 25 MXN por hora iniciada, con mínimo de una hora. La salida registra el importe calculado.
+Registra `ABC-123`, comprueba que baja la disponibilidad, abre tu turno de caja y selecciona **Registrar salida**. Revisa el importe, captura el pago y confirma la salida. La app guarda la estancia, el pago y el responsable en PostgreSQL. El sistema empieza con 12 plazas y una cuota de 25 MXN por hora iniciada, con mínimo de una hora.
 
 `docker compose down` detiene los servicios y conserva la base de datos.
 
@@ -41,6 +41,21 @@ Con sesión de administrador, abre **Configuración del estacionamiento**, captu
 
 Los valores persisten en PostgreSQL. La migración `V3__configuration_audit.sql` amplía la auditoría sin modificar las migraciones anteriores ni las estancias existentes.
 
+## Operación de caja
+
+Cada usuario autenticado opera su propio turno de caja. Puede tener un turno abierto a la vez; no se comparten turnos entre usuarios. Las entradas siguen disponibles sin caja abierta, pero para cobrar y registrar una salida es obligatorio tener turno abierto.
+
+1. En **Mi caja**, captura el fondo inicial en efectivo y pulsa **Abrir turno**.
+2. En **Vehículos dentro**, selecciona **Registrar salida**. El sistema calcula el importe con la tarifa original y las horas iniciadas.
+3. Elige efectivo o tarjeta. Con efectivo, captura lo recibido y revisa el cambio; con tarjeta, confirma primero el pago en tu terminal externa y registra el importe exacto. Esta versión registra el método; no procesa cargos bancarios.
+4. Pulsa **Confirmar pago y salida**. El servidor vuelve a calcular el importe; si cambió al iniciar otra hora, solicita actualizarlo antes de cobrar. El pago y la salida se guardan juntos, evitando cobros duplicados.
+5. Imprime el comprobante o vuelve a consultarlo desde **Salidas recientes**. Contiene folio, estancia, placa, fechas, tarifa, total, método, recibido, cambio, turno y responsable. Las salidas históricas anteriores a caja conservan sus datos y no tienen comprobante de pago.
+6. Al terminar, cuenta el efectivo físico y pulsa **Cerrar turno**. El efectivo esperado es fondo inicial más cobros en efectivo; los cobros con tarjeta se muestran por separado. La diferencia es contado menos esperado: negativa indica faltante y positiva indica sobrante. Se muestran los últimos 20 cierres propios.
+
+Las aperturas y cierres quedan en auditoría. Una salida cobrada registra también al responsable, y su pago se vincula al turno. El cierre y los cobros usan el mismo bloqueo para que un cobro simultáneo quede incluido antes del cierre o sea rechazado si el turno ya se cerró. No se permiten nuevos cobros ni volver a cerrar un turno cerrado. Devoluciones, cancelaciones, retiros, depósitos durante el turno y consulta consolidada de todos los cajeros quedan para etapas posteriores.
+
+La migración `V4__cash_operations.sql` crea turnos y pagos sin inventar pagos para las salidas anteriores. La API de salida ahora recibe `{ "method": "CASH", "received": 50, "expectedAmount": 25 }` y devuelve `{ "stay": ..., "receipt": ... }`. El cálculo previo está en `GET /api/parking/stays/{id}/quote`; el comprobante, en `GET /api/parking/stays/{id}/receipt`.
+
 ## Verificaciones
 
 GitHub Actions construye las imágenes, ejecuta las pruebas de Vitest, comprueba los tipos y el build de Vue, ejecuta Maven y prueba el flujo completo por HTTP contra PostgreSQL. El workflow está configurado para PR y push a `develop` y `main`. Para volverlo obligatorio, marca `parking-flow` como check requerido en las reglas de ambas ramas de GitHub.
@@ -53,7 +68,7 @@ Con Compose activo, puedes reproducir la comprobación en un contenedor de Node:
 docker compose run --rm smoke
 ```
 
-El sistema está limitado a uso local; el despliegue corresponde a una etapa posterior. La prueba HTTP también verifica acceso sin sesión, permisos del operador, protección CSRF, auditoría, cierre de sesión, validación de configuración, cupo lleno y conservación de la tarifa original. La prueba cambia temporalmente capacidad y tarifa y restaura sus valores al finalizar correctamente.
+El sistema está limitado a uso local; el despliegue corresponde a una etapa posterior. La prueba HTTP también verifica acceso sin sesión, permisos del operador, protección CSRF, auditoría, cierre de sesión, validación de configuración, cupo lleno y conservación de la tarifa original. La prueba cambia temporalmente capacidad y tarifa y restaura sus valores al finalizar correctamente. `scripts/cash-smoke.mjs`, ejecutado desde la misma prueba, comprueba turnos, aislamiento entre cajeros, efectivo, cambio, tarjeta, comprobantes, doble cobro y cierre simultáneo con un cobro.
 
 ## Migraciones de PostgreSQL
 

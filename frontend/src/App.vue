@@ -4,6 +4,10 @@ import { parkingRequest } from './api'
 import { accountRequest } from './admin'
 import type { SessionUser } from './auth'
 import ConfigPanel from './ConfigPanel.vue'
+import CashPanel from './CashPanel.vue'
+import CheckoutPanel from './CheckoutPanel.vue'
+import ReceiptPanel from './ReceiptPanel.vue'
+import type { Checkout, Receipt } from './cash'
 const props = defineProps<{ user?: SessionUser }>()
 const session = computed(() => props.user ? { username: props.user.username, role: props.user.roles.includes('ADMIN') ? 'ADMIN' : props.user.roles[0] } : undefined)
 
@@ -27,12 +31,15 @@ const plate = ref('')
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
+const cashRevision = ref(0)
+const selectedStay = ref<number>()
+const receipt = ref<Receipt>()
 const accounts = ref<{ id: number; username: string; role: string }[]>([])
-const audit = ref<{ id: number; occurred_at: string; actor: string; action: string; target_user_id: number | null; target_stay_id: number | null; target_config_id?: boolean; previous_config?: string; new_config?: string }[]>([])
+const audit = ref<{ id: number; occurred_at: string; actor: string; action: string; target_user_id: number | null; target_stay_id: number | null; target_shift_id?: number; target_config_id?: boolean; previous_config?: string; new_config?: string }[]>([])
 const newUsername = ref('')
 const newPassword = ref('')
 const newRole = ref('OPERATOR')
-const actionLabels: Record<string, string> = { USER_CREATED: 'Usuario creado', STAY_ENTERED: 'Entrada registrada', STAY_EXITED: 'Salida registrada', CONFIG_UPDATED: 'Configuración actualizada' }
+const actionLabels: Record<string, string> = { USER_CREATED: 'Usuario creado', STAY_ENTERED: 'Entrada registrada', STAY_EXITED: 'Salida registrada', CONFIG_UPDATED: 'Configuración actualizada', SHIFT_OPENED: 'Turno abierto', SHIFT_CLOSED: 'Turno cerrado' }
 function configDescription(value?: string) {
   if (!value) return ''
   const config = JSON.parse(value) as { capacity: number; hourlyRate: number }
@@ -85,13 +92,23 @@ function registerEntry() {
   })
 }
 
-function registerExit(id: number) {
-  return run(async () => {
-    const stay = await parkingRequest<Stay>('/stays/' + id + '/exit', {})
-    notice.value = 'Salida de ' + stay.plate + ' registrada. Total: ' + money.format(stay.amount ?? 0) + ' MXN.'
+function registerExit(id: number) { receipt.value = undefined; selectedStay.value = id }
+async function paymentCompleted(checkout: Checkout) {
+  // Retain the committed payment even if another panel is currently refreshing.
+  selectedStay.value = undefined
+  receipt.value = checkout.receipt
+  cashRevision.value++
+  const stay = checkout.stay
+  notice.value = 'Salida de ' + stay.plate + ' registrada. Total: ' + money.format(stay.amount ?? 0) + ' MXN.'
+  try {
     await refresh()
     await loadAdmin()
-  })
+  } catch (failure) {
+    error.value = failure instanceof Error ? failure.message : 'El pago se guardó, pero no se pudo actualizar el panel.'
+  }
+}
+function showReceipt(id: number) {
+  return run(async () => { receipt.value = await parkingRequest<Receipt>(`/stays/${id}/receipt`) })
 }
 
 onMounted(() => run(async () => { await refresh(); await loadAdmin() }))
@@ -102,7 +119,10 @@ onMounted(() => run(async () => { await refresh(); await loadAdmin() }))
     <h1>Operación</h1>
     <p v-if="error" class="message error" role="alert">{{ error }}</p>
     <p v-if="notice" class="message notice" role="status">{{ notice }}</p>
+    <CheckoutPanel v-if="selectedStay !== undefined" :key="selectedStay" :stay-id="selectedStay" @cancel="selectedStay = undefined" @completed="paymentCompleted" />
+    <ReceiptPanel v-if="receipt" :receipt="receipt" />
     <template v-if="dashboard">
+      <CashPanel :revision="cashRevision" @changed="run(loadAdmin)" />
       <div class="summary">
         <div><span>Lugares disponibles</span><strong>{{ dashboard.capacity - dashboard.active.length }}</strong></div>
         <div><span>Ocupación</span><strong>{{ dashboard.active.length }} / {{ dashboard.capacity }}</strong></div>
@@ -114,7 +134,7 @@ onMounted(() => run(async () => { await refresh(); await loadAdmin() }))
           <label for="plate">Placa</label>
           <div class="entry-fields">
             <input id="plate" v-model.trim="plate" maxlength="20" placeholder="ABC-123" autocomplete="off" required>
-            <button :disabled="busy || dashboard.active.length >= dashboard.capacity">Registrar entrada</button>
+            <button :disabled="busy || selectedStay !== undefined || dashboard.active.length >= dashboard.capacity">Registrar entrada</button>
           </div>
           <p v-if="dashboard.active.length >= dashboard.capacity" class="muted">El estacionamiento está lleno.</p>
         </form>
@@ -136,7 +156,7 @@ onMounted(() => run(async () => { await refresh(); await loadAdmin() }))
         <p v-if="!audit.length" class="muted">Sin movimientos.</p>
         <div v-else class="table-wrap"><table>
           <thead><tr><th>Fecha</th><th>Responsable</th><th>Acción</th><th>Referencia</th></tr></thead>
-          <tbody><tr v-for="event in audit" :key="event.id"><td>{{ date.format(new Date(event.occurred_at)) }}</td><td>{{ event.actor }}</td><td>{{ actionLabels[event.action] ?? event.action }}</td><td><template v-if="event.target_config_id">{{ configDescription(event.previous_config) }} → {{ configDescription(event.new_config) }}</template><template v-else>{{ event.target_stay_id ? 'Estancia ' + event.target_stay_id : 'Usuario ' + event.target_user_id }}</template></td></tr></tbody>
+          <tbody><tr v-for="event in audit" :key="event.id"><td>{{ date.format(new Date(event.occurred_at)) }}</td><td>{{ event.actor }}</td><td>{{ actionLabels[event.action] ?? event.action }}</td><td><template v-if="event.target_config_id">{{ configDescription(event.previous_config) }} → {{ configDescription(event.new_config) }}</template><template v-else-if="event.target_shift_id">Turno #{{ event.target_shift_id }}</template><template v-else>{{ event.target_stay_id ? 'Estancia ' + event.target_stay_id : 'Usuario ' + event.target_user_id }}</template></td></tr></tbody>
         </table></div>
       </section>
       <section class="panel">
@@ -149,7 +169,7 @@ onMounted(() => run(async () => { await refresh(); await loadAdmin() }))
               <tr v-for="stay in dashboard.active" :key="stay.id">
                 <td><strong class="plate">{{ stay.plate }}</strong></td>
                 <td>{{ date.format(new Date(stay.enteredAt)) }}</td>
-                <td><button class="secondary" :disabled="busy" @click="registerExit(stay.id)"
+                <td><button class="secondary" :disabled="busy || selectedStay !== undefined" @click="registerExit(stay.id)"
                   :aria-label="'Registrar salida de ' + stay.plate">Registrar salida</button></td>
               </tr>
             </tbody>
@@ -161,12 +181,13 @@ onMounted(() => run(async () => { await refresh(); await loadAdmin() }))
         <p v-if="!dashboard.recent.length" class="muted">Aún no hay salidas registradas.</p>
         <div v-else class="table-wrap">
           <table>
-            <thead><tr><th>Placa</th><th>Salida</th><th>Importe</th></tr></thead>
+            <thead><tr><th>Placa</th><th>Salida</th><th>Importe</th><th>Comprobante</th></tr></thead>
             <tbody>
               <tr v-for="stay in dashboard.recent" :key="stay.id">
                 <td><strong class="plate">{{ stay.plate }}</strong></td>
                 <td>{{ stay.exitedAt && date.format(new Date(stay.exitedAt)) }}</td>
                 <td>{{ stay.amount !== null && money.format(stay.amount) }} MXN</td>
+                <td><button class="secondary" :disabled="busy" @click="showReceipt(stay.id)">Ver comprobante</button></td>
               </tr>
             </tbody>
           </table>
