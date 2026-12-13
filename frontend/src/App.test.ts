@@ -5,6 +5,7 @@ import App from './App.vue'
 
 vi.mock('./auth', () => ({ csrfHeaders: vi.fn().mockResolvedValue({}) }))
 vi.mock('./CashPanel.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('./HistoryPanel.vue', () => ({ default: { template: '<div />' } }))
 
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())

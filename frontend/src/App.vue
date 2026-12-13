@@ -7,6 +7,7 @@ import ConfigPanel from './ConfigPanel.vue'
 import CashPanel from './CashPanel.vue'
 import CheckoutPanel from './CheckoutPanel.vue'
 import ReceiptPanel from './ReceiptPanel.vue'
+import HistoryPanel from './HistoryPanel.vue'
 import type { Checkout, Receipt } from './cash'
 const props = defineProps<{ user?: SessionUser }>()
 const session = computed(() => props.user ? { username: props.user.username, role: props.user.roles.includes('ADMIN') ? 'ADMIN' : props.user.roles[0] } : undefined)
@@ -32,6 +33,7 @@ const busy = ref(false)
 const error = ref('')
 const notice = ref('')
 const cashRevision = ref(0)
+const historyRevision = ref(0)
 const selectedStay = ref<number>()
 const receipt = ref<Receipt>()
 const accounts = ref<{ id: number; username: string; role: string }[]>([])
@@ -87,6 +89,7 @@ function registerEntry() {
     const stay = await parkingRequest<Stay>('/stays', { plate: plate.value })
     plate.value = ''
     notice.value = 'Entrada registrada para ' + stay.plate + '.'
+    historyRevision.value++
     await refresh()
     await loadAdmin()
   })
@@ -98,6 +101,7 @@ async function paymentCompleted(checkout: Checkout) {
   selectedStay.value = undefined
   receipt.value = checkout.receipt
   cashRevision.value++
+  historyRevision.value++
   const stay = checkout.stay
   notice.value = 'Salida de ' + stay.plate + ' registrada. Total: ' + money.format(stay.amount ?? 0) + ' MXN.'
   try {
@@ -193,6 +197,7 @@ onMounted(() => run(async () => { await refresh(); await loadAdmin() }))
           </table>
         </div>
       </section>
+      <HistoryPanel :revision="historyRevision" @receipt="showReceipt" />
     </template>
     <p v-else-if="busy" role="status">Cargando estacionamiento…</p>
     <button v-else-if="session" @click="run(refresh)">Reintentar</button>

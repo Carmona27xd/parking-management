@@ -37,6 +37,9 @@ tr:last-child td { border: 0; }
 .message { padding: 12px 16px; border-radius: 8px; }
 .error { color: #851e20; background: #ffe3e4; }
 .notice { color: #174a37; background: #d7f4e6; }
+.history-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.history-filters input, .history-filters select { width: 100%; }
+.history-pagination { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 16px; }
 @media print {
   .topbar, main.shell > :not(.receipt-panel), body > #app > div { display: none !important; }
   body { background: white; }

@@ -134,3 +134,4 @@ assert.equal((await request('/api/auth/logout', { method: 'POST', headers: csrf 
 assert.equal((await request('/api/parking')).status, 401)
 console.log('Sesiones, roles, CSRF, auditoría, capacidad, tarifas y conservación de la tarifa original verificados.')
 await import('./cash-smoke.mjs')
+await import('./history-smoke.mjs')
