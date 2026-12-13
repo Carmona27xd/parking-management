@@ -56,6 +56,20 @@ Las aperturas y cierres quedan en auditoría. Una salida cobrada registra tambi�
 
 La migración `V4__cash_operations.sql` crea turnos y pagos sin inventar pagos para las salidas anteriores. La API de salida ahora recibe `{ "method": "CASH", "received": 50, "expectedAmount": 25 }` y devuelve `{ "stay": ..., "receipt": ... }`. El cálculo previo está en `GET /api/parking/stays/{id}/quote`; el comprobante, en `GET /api/parking/stays/{id}/receipt`.
 
+## Historial de estancias
+
+Todos los usuarios con sesión pueden consultar el historial completo desde **Historial de estancias**, además del resumen de las últimas 20 salidas.
+
+- Busca una placa completa o un fragmento de 1 a 10 letras o números. La búsqueda ignora mayúsculas, espacios y guiones.
+- Filtra por estado: todas, dentro o finalizadas.
+- Las fechas filtran la **entrada**, usando `America/Mexico_City`. Desde y hasta son opcionales; el día hasta se incluye completo. Las fechas y horas de la tabla también se muestran en esa zona horaria.
+- Pulsa **Buscar historial** para aplicar los filtros. Al cambiar de página se conservan los filtros aplicados; los cambios pendientes del formulario se aplican al volver a buscar. **Limpiar filtros** restaura la consulta inicial.
+- Elige 10, 20 o 50 registros por página. La tabla se ordena por entrada más reciente y folio descendente para resolver empates. Muestra total de registros y número de páginas; al buscar vuelve a la primera página.
+- Consulta tarifa, importe, método de pago y responsables. Los registros antiguos pueden no tener responsables ni pago registrado; el botón de comprobante solo aparece cuando existe un pago.
+- Las entradas y salidas nuevas refrescan el historial conservando los filtros. La paginación usa desplazamiento: si otro cajero agrega registros entre consultas, las posiciones pueden cambiar.
+
+La API es `GET /api/parking/history?plate=ABC&status=EXITED&from=2026-12-01&to=2026-12-13&page=1&pageSize=20`. Devuelve `items`, `total`, `page`, `pageSize` y `totalPages`. La página empieza en 1; el tamaño permitido por API es de 1 a 100. Si se solicita una página superior a la última, devuelve la última disponible. Sin resultados devuelve `items: []`, `totalPages: 0` y `page: 1`. La migración `V5__history_indexes.sql` agrega índices y conserva los registros existentes.
+
 ## Verificaciones
 
 GitHub Actions construye las imágenes, ejecuta las pruebas de Vitest, comprueba los tipos y el build de Vue, ejecuta Maven y prueba el flujo completo por HTTP contra PostgreSQL. El workflow está configurado para PR y push a `develop` y `main`. Para volverlo obligatorio, marca `parking-flow` como check requerido en las reglas de ambas ramas de GitHub.

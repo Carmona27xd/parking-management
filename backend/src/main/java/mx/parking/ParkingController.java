@@ -10,13 +10,23 @@ import org.springframework.web.server.ResponseStatusException;
 public class ParkingController {
     private final ParkingService parking;
     private final CashService cash;
+    private final HistoryService history;
 
-    ParkingController(ParkingService parking, CashService cash) {
+    ParkingController(ParkingService parking, CashService cash, HistoryService history) {
         this.parking = parking;
         this.cash = cash;
+        this.history = history;
     }
 
     record Entry(String plate) {}
+
+    @GetMapping("/history")
+    HistoryService.Page history(@RequestParam(defaultValue = "") String plate,
+            @RequestParam(defaultValue = "ALL") String status,
+            @RequestParam(defaultValue = "") String from, @RequestParam(defaultValue = "") String to,
+            @RequestParam(defaultValue = "1") String page, @RequestParam(defaultValue = "20") String pageSize) {
+        return history.history(plate, status, from, to, page, pageSize);
+    }
 
     @GetMapping
     ParkingService.Dashboard dashboard() {
