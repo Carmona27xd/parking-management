@@ -47,6 +47,6 @@ class AccountsController {
         return account;
     }
     @GetMapping("/api/admin/audit") List<java.util.Map<String, Object>> audit() {
-        return db.sql("SELECT e.id, e.occurred_at, u.username AS actor, e.action, e.target_user_id, e.target_stay_id, e.target_config_id, e.previous_config::text, e.new_config::text FROM audit_event e JOIN app_user u ON u.id = e.actor_user_id ORDER BY e.id DESC LIMIT 100").query().listOfRows();
+        return db.sql("SELECT e.id, e.occurred_at, u.username AS actor, e.action, e.target_user_id, e.target_stay_id, e.target_config_id, e.target_shift_id, e.previous_config::text, e.new_config::text FROM audit_event e JOIN app_user u ON u.id = e.actor_user_id ORDER BY e.id DESC LIMIT 100").query().listOfRows();
     }
 }

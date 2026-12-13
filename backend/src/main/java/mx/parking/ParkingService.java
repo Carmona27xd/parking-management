@@ -105,27 +105,26 @@ public class ParkingService {
         return stay;
     }
 
-    @Transactional
-    public Stay exit(long id) {
-        Stay stay = db.sql("SELECT * FROM stay WHERE id = :id FOR UPDATE")
-                .param("id", id).query(Stay.class).optional()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Estancia inexistente."));
-        if (stay.exitedAt() != null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Esta salida ya fue registrada.");
-        }
+    public record Quote(long stayId, String plate, OffsetDateTime enteredAt, OffsetDateTime quotedAt,
+                        BigDecimal hourlyRate, long billedHours, BigDecimal amount) {}
 
-        OffsetDateTime now = now();
-        OffsetDateTime exitTime = now.isBefore(stay.enteredAt()) ? stay.enteredAt() : now;
-        BigDecimal amount = stay.hourlyRate().multiply(BigDecimal.valueOf(
-                billedHours(Duration.between(stay.enteredAt(), exitTime))));
-        Stay exited = db.sql("UPDATE stay SET exited_at = :exitTime, amount = :amount, exited_by_user_id = :actor WHERE id = :id RETURNING *")
-                .param("exitTime", exitTime).param("amount", amount).param("id", id)
-                .param("actor", actor()).query(Stay.class).single();
-        audit("STAY_EXITED", id);
-        return exited;
+    @Transactional(readOnly = true)
+    public Quote quote(long id) {
+        Stay stay = db.sql("SELECT * FROM stay WHERE id = :id").param("id", id).query(Stay.class).optional()
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Estancia inexistente."));
+        if (stay.exitedAt() != null)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Esta salida ya fue registrada.");
+        return quote(stay, now());
     }
 
-    private long actor() {
+    static Quote quote(Stay stay, OffsetDateTime at) {
+        OffsetDateTime exit = at.isBefore(stay.enteredAt()) ? stay.enteredAt() : at;
+        long hours = billedHours(Duration.between(stay.enteredAt(), exit));
+        return new Quote(stay.id(), stay.plate(), stay.enteredAt(), exit, stay.hourlyRate(), hours,
+            stay.hourlyRate().multiply(BigDecimal.valueOf(hours)));
+    }
+
+    long actor() {
         String name = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getName();
         return db.sql("SELECT id FROM app_user WHERE username = :name").param("name", name).query(Long.class).single();
     }
@@ -141,7 +140,7 @@ public class ParkingService {
         return Math.max(1, fullHours + partialHour);
     }
 
-    private static OffsetDateTime now() {
+    static OffsetDateTime now() {
         return OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
     }
 

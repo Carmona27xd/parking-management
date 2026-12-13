@@ -5,6 +5,7 @@ import App from './App.vue'
 import { accountRequest } from './admin'
 
 vi.mock('./auth', () => ({ csrfHeaders: vi.fn().mockResolvedValue({}) }))
+vi.mock('./CashPanel.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('./admin', () => ({ accountRequest: vi.fn() }))
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())

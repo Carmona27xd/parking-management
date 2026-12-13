@@ -9,9 +9,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/parking")
 public class ParkingController {
     private final ParkingService parking;
+    private final CashService cash;
 
-    ParkingController(ParkingService parking) {
+    ParkingController(ParkingService parking, CashService cash) {
         this.parking = parking;
+        this.cash = cash;
     }
 
     record Entry(String plate) {}
@@ -28,9 +30,12 @@ public class ParkingController {
     }
 
     @PostMapping("/stays/{id}/exit")
-    ParkingService.Stay exit(@PathVariable long id) {
-        return parking.exit(id);
+    CashService.Checkout exit(@PathVariable long id, @RequestBody CashService.PaymentInput input) {
+        return cash.checkout(id, input);
     }
+
+    @GetMapping("/stays/{id}/quote") ParkingService.Quote quote(@PathVariable long id) { return parking.quote(id); }
+    @GetMapping("/stays/{id}/receipt") CashService.Receipt receipt(@PathVariable long id) { return cash.receipt(id); }
 
     @ExceptionHandler(ResponseStatusException.class)
     ProblemDetail businessError(ResponseStatusException failure) {

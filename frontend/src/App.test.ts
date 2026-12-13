@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App.vue'
 
 vi.mock('./auth', () => ({ csrfHeaders: vi.fn().mockResolvedValue({}) }))
+vi.mock('./CashPanel.vue', () => ({ default: { template: '<div />' } }))
 
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())
@@ -23,7 +24,8 @@ it('registra una entrada y una salida y actualiza el panel', async () => {
     .mockResolvedValueOnce(Response.json(empty))
     .mockResolvedValueOnce(Response.json(active, { status: 201 }))
     .mockResolvedValueOnce(Response.json({ ...empty, active: [active] }))
-    .mockResolvedValueOnce(Response.json(exited))
+    .mockResolvedValueOnce(Response.json({ stayId: 1, plate: active.plate, hourlyRate: 25, billedHours: 1, amount: 25 }))
+    .mockResolvedValueOnce(Response.json({ stay: exited, receipt: { id: 1, stayId: 1, shiftId: 1, username: 'operator', plate: active.plate, enteredAt: active.enteredAt, paidAt: exited.exitedAt, hourlyRate: 25, method: 'CASH', amount: 25, received: 50, change: 25 } }))
     .mockResolvedValueOnce(Response.json({ ...empty, recent: [exited] }))
 
   const view = mount(App)
@@ -38,6 +40,9 @@ it('registra una entrada y una salida y actualiza el panel', async () => {
   expect(view.get('.notice').text()).toContain('Entrada registrada para ABC123')
 
   await view.get('button[aria-label="Registrar salida de ABC123"]').trigger('click')
+  await flushPromises()
+  await view.get('#received').setValue(50)
+  await view.get('.checkout-panel form').trigger('submit')
   await flushPromises()
 
   expect(view.text()).toContain('0 / 12')

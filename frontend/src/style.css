@@ -37,6 +37,12 @@ tr:last-child td { border: 0; }
 .message { padding: 12px 16px; border-radius: 8px; }
 .error { color: #851e20; background: #ffe3e4; }
 .notice { color: #174a37; background: #d7f4e6; }
+@media print {
+  .topbar, main.shell > :not(.receipt-panel), body > #app > div { display: none !important; }
+  body { background: white; }
+  .receipt-panel { width: 100%; border: 0; }
+  .receipt-panel button { display: none; }
+}
 .session-actions { margin-inline-start: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .login-panel { max-width: 420px; margin-inline: auto; }
 .login-panel input { display: block; width: 100%; margin-bottom: 16px; }

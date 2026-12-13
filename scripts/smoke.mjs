@@ -25,6 +25,10 @@ async function signIn(username, password) {
   await token()
 }
 async function post(path, data, status) {
+  if (path.endsWith('/exit') && status === 200) {
+    const quote = await (await request('/api/parking' + path.replace('/exit', '/quote'))).json()
+    data = { method: 'CARD', received: quote.amount, expectedAmount: quote.amount }
+  }
   const response = await request('/api/parking' + path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...csrf },
@@ -32,7 +36,7 @@ async function post(path, data, status) {
   })
   const body = await response.json()
   assert.equal(response.status, status, JSON.stringify(body))
-  return body
+  return path.endsWith('/exit') && status === 200 ? body.stay : body
 }
 async function configure(data, status = 200) {
   const response = await request('/api/admin/config', {
@@ -55,6 +59,7 @@ await token()
 const rejected = await request('/api/auth/login', { method: 'POST', headers: { ...csrf, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ username: 'admin', password: 'invalid-password' }).toString() })
 assert.equal(rejected.status, 401)
 await signIn('admin', process.env.PARKING_ADMIN_PASSWORD)
+const adminShift = await (await request('/api/parking/cash/shifts', { method: 'POST', headers: { ...csrf, 'Content-Type': 'application/json' }, body: JSON.stringify({ openingCash: 0 }) })).json()
 initial = await (await request('/api/parking')).json()
 const operator = 'op' + randomInt(100000, 1000000)
 const operatorPassword = 'Smoke-password-1234'
@@ -65,6 +70,7 @@ const duplicate = await request('/api/admin/users', { method: 'POST', headers: {
 assert.equal(duplicate.status, 409)
 assert.equal((await request('/api/parking/stays', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plate }) })).status, 403)
 await signIn(operator, operatorPassword)
+const operatorShift = await (await request('/api/parking/cash/shifts', { method: 'POST', headers: { ...csrf, 'Content-Type': 'application/json' }, body: JSON.stringify({ openingCash: 0 }) })).json()
 assert.equal((await request('/api/admin/users')).status, 403)
 assert.equal((await request('/api/admin/audit')).status, 403)
 assert.equal((await request('/api/admin/config')).status, 403)
@@ -121,6 +127,10 @@ assert.deepEqual(JSON.parse(configEvent.previous_config), originalConfig)
 assert.equal(JSON.parse(configEvent.new_config).capacity, occupied)
 assert.ok(audit.some(event => event.action === 'STAY_ENTERED' && event.actor === operator && event.target_stay_id === entered.id))
 assert.ok(audit.some(event => event.action === 'STAY_EXITED' && event.actor === operator && event.target_stay_id === entered.id))
+await request(`/api/parking/cash/shifts/${adminShift.id}/close`, { method: 'POST', headers: { ...csrf, 'Content-Type': 'application/json' }, body: JSON.stringify({ countedCash: 0 }) })
+await signIn(operator, operatorPassword)
+await request(`/api/parking/cash/shifts/${operatorShift.id}/close`, { method: 'POST', headers: { ...csrf, 'Content-Type': 'application/json' }, body: JSON.stringify({ countedCash: 0 }) })
 assert.equal((await request('/api/auth/logout', { method: 'POST', headers: csrf })).status, 204)
 assert.equal((await request('/api/parking')).status, 401)
 console.log('Sesiones, roles, CSRF, auditoría, capacidad, tarifas y conservación de la tarifa original verificados.')
+await import('./cash-smoke.mjs')
