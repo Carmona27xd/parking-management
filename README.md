@@ -70,6 +70,19 @@ Todos los usuarios con sesión pueden consultar el historial completo desde **Hi
 
 La API es `GET /api/parking/history?plate=ABC&status=EXITED&from=2026-12-01&to=2026-12-13&page=1&pageSize=20`. Devuelve `items`, `total`, `page`, `pageSize` y `totalPages`. La página empieza en 1; el tamaño permitido por API es de 1 a 100. Si se solicita una página superior a la última, devuelve la última disponible. Sin resultados devuelve `items: []`, `totalPages: 0` y `page: 1`. La migración `V5__history_indexes.sql` agrega índices y conserva los registros existentes.
 
+## Reportes de ingresos
+
+Administrador y encargado pueden consultar **Reporte de ingresos**. El operador no tiene acceso al reporte ni a su API. El rango inicial abarca los últimos 30 días; se puede consultar entre 1 y 366 días, con ambos extremos incluidos.
+
+- Las fechas corresponden al **pago**, en `America/Mexico_City`, independientemente de cuándo entró el vehículo.
+- Filtra por todos los métodos, efectivo o tarjeta. **Consultar ingresos** aplica las fechas y el método del formulario.
+- Muestra el importe total, el número de pagos y el desglose por método, además de una tabla diaria de los días con pagos, ordenada del más reciente al más antiguo.
+- Los totales usan `payment.amount`, calculado en el servidor con decimales exactos. No incluyen fondo inicial de caja, efectivo recibido de más, cambio, estancias sin pago ni importes históricos que no tengan un pago registrado.
+- Los pagos cuentan tanto en turnos abiertos como cerrados; cerrar un turno no cambia los ingresos. El reporte respeta el método seleccionado también en los totales.
+- El reporte se refresca después de cobrar desde esta pantalla, conservando los filtros aplicados. Para incluir operaciones recientes de otros cajeros, vuelve a consultar.
+
+API: `GET /api/reports/revenue?from=2026-12-01&to=2026-12-14&method=ALL`. `method` acepta `ALL`, `CASH` o `CARD`. Si se omite hasta, se usa hoy en CDMX; si se omite desde, se usan los 29 días anteriores a hasta. Devuelve rango efectivo, zona horaria, `totals` y `days`; sin pagos, los totales son cero y `days` es vacío. La migración `V6__revenue_indexes.sql` agrega índices sobre fecha y método sin modificar pagos existentes.
+
 ## Verificaciones
 
 GitHub Actions construye las imágenes, ejecuta las pruebas de Vitest, comprueba los tipos y el build de Vue, ejecuta Maven y prueba el flujo completo por HTTP contra PostgreSQL. El workflow está configurado para PR y push a `develop` y `main`. Para volverlo obligatorio, marca `parking-flow` como check requerido en las reglas de ambas ramas de GitHub.
@@ -87,3 +100,5 @@ El sistema está limitado a uso local; el despliegue corresponde a una etapa pos
 ## Migraciones de PostgreSQL
 
 Flyway aplica automáticamente los archivos SQL en `backend/src/main/resources/db/migration/` al arrancar Spring Boot. `V1__parking.sql` crea las tablas, las restricciones y la configuración inicial. Para cambiar el esquema, agrega una migración como `V2__descripcion_del_cambio.sql`. Conserva intactas las migraciones que ya se aplicaron. La prueba HTTP de CI arranca con una base nueva y verifica el flujo sobre el esquema creado por Flyway.
+
+CI también ejecuta `scripts/revenue-smoke.mjs` para validar permisos, rangos, filtros por método y totales de pagos reales. En su base desechable carga `scripts/revenue-fixtures.sql` y repite el script con `REVENUE_BOUNDARIES=1` para verificar medianoche en CDMX, precisión decimal y exclusión de fondos, cambio y estancias sin pago. Esos fixtures son exclusivos de pruebas; no se deben cargar en una base de operación.
