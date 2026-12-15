@@ -8,8 +8,10 @@ import CashPanel from './CashPanel.vue'
 import CheckoutPanel from './CheckoutPanel.vue'
 import ReceiptPanel from './ReceiptPanel.vue'
 import HistoryPanel from './HistoryPanel.vue'
+import RevenuePanel from './RevenuePanel.vue'
 import type { Checkout, Receipt } from './cash'
 const props = defineProps<{ user?: SessionUser }>()
+const canViewRevenue = computed(() => props.user?.roles.some(role => role === 'ADMIN' || role === 'MANAGER'))
 const session = computed(() => props.user ? { username: props.user.username, role: props.user.roles.includes('ADMIN') ? 'ADMIN' : props.user.roles[0] } : undefined)
 
 interface Stay {
@@ -198,6 +200,7 @@ onMounted(() => run(async () => { await refresh(); await loadAdmin() }))
         </div>
       </section>
       <HistoryPanel :revision="historyRevision" @receipt="showReceipt" />
+      <RevenuePanel v-if="canViewRevenue" :revision="cashRevision" />
     </template>
     <p v-else-if="busy" role="status">Cargando estacionamiento…</p>
     <button v-else-if="session" @click="run(refresh)">Reintentar</button>
