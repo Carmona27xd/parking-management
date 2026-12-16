@@ -26,7 +26,7 @@ public class CashService {
     public record Checkout(ParkingService.Stay stay, Receipt receipt) {}
     public record Dashboard(Shift active, List<Shift> recent) {}
 
-    private static final String SHIFTS = """
+    static final String SHIFTS = """
         SELECT s.id, s.user_id, u.username, s.opened_at, s.opening_cash, s.closed_at, s.counted_cash,
             count(p.id) AS payment_count,
             coalesce(sum(p.amount) FILTER (WHERE p.method = 'CASH'), 0) AS cash_total,

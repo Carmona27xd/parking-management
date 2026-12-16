@@ -8,6 +8,7 @@ vi.mock('./auth', () => ({ csrfHeaders: vi.fn().mockResolvedValue({}) }))
 vi.mock('./CashPanel.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('./HistoryPanel.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('./RevenuePanel.vue', () => ({ default: { template: '<div data-testid="revenue-panel" />' } }))
+vi.mock('./ShiftReportPanel.vue', () => ({ default: { template: '<div data-testid="shift-report-panel" />' } }))
 vi.mock('./admin', () => ({ accountRequest: vi.fn() }))
 enableAutoUnmount(afterEach)
 afterEach(() => vi.unstubAllGlobals())
@@ -24,6 +25,7 @@ it('muestra administración y auditoría al administrador y permite crear operad
   const view = mount(App, { props: { user: { username: 'admin', roles: ['ADMIN'] } } })
   await flushPromises()
   expect(view.find('[data-testid="revenue-panel"]').exists()).toBe(true)
+  expect(view.find('[data-testid="shift-report-panel"]').exists()).toBe(true)
   await view.get('#new-user').setValue('operator')
   await view.get('#new-password').setValue('operator-password')
   view.get('#new-user').element.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -41,6 +43,7 @@ it.each(['OPERATOR', 'MANAGER'])('oculta administración al rol %s', async role 
   expect(accountRequest).not.toHaveBeenCalled()
   expect(view.find('#plate').exists()).toBe(true)
   expect(view.find('[data-testid="revenue-panel"]').exists()).toBe(role === 'MANAGER')
+  expect(view.find('[data-testid="shift-report-panel"]').exists()).toBe(role === 'MANAGER')
 })
 
 it('actualiza el resumen y muestra los valores del cambio en auditoría al guardar configuración', async () => {

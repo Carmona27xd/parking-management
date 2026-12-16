@@ -136,3 +136,4 @@ console.log('Sesiones, roles, CSRF, auditor√≠a, capacidad, tarifas y conservaci√
 await import('./cash-smoke.mjs')
 await import('./history-smoke.mjs')
 await import('./revenue-smoke.mjs')
+await import('./shift-reports-smoke.mjs')
