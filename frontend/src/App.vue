@@ -9,6 +9,7 @@ import CheckoutPanel from './CheckoutPanel.vue'
 import ReceiptPanel from './ReceiptPanel.vue'
 import HistoryPanel from './HistoryPanel.vue'
 import RevenuePanel from './RevenuePanel.vue'
+import ShiftReportPanel from './ShiftReportPanel.vue'
 import type { Checkout, Receipt } from './cash'
 const props = defineProps<{ user?: SessionUser }>()
 const canViewRevenue = computed(() => props.user?.roles.some(role => role === 'ADMIN' || role === 'MANAGER'))
@@ -36,6 +37,8 @@ const error = ref('')
 const notice = ref('')
 const cashRevision = ref(0)
 const historyRevision = ref(0)
+const shiftReportRevision = ref(0)
+function cashChanged() { shiftReportRevision.value++; return run(loadAdmin) }
 const selectedStay = ref<number>()
 const receipt = ref<Receipt>()
 const accounts = ref<{ id: number; username: string; role: string }[]>([])
@@ -128,7 +131,7 @@ onMounted(() => run(async () => { await refresh(); await loadAdmin() }))
     <CheckoutPanel v-if="selectedStay !== undefined" :key="selectedStay" :stay-id="selectedStay" @cancel="selectedStay = undefined" @completed="paymentCompleted" />
     <ReceiptPanel v-if="receipt" :receipt="receipt" />
     <template v-if="dashboard">
-      <CashPanel :revision="cashRevision" @changed="run(loadAdmin)" />
+      <CashPanel :revision="cashRevision" @changed="cashChanged" />
       <div class="summary">
         <div><span>Lugares disponibles</span><strong>{{ dashboard.capacity - dashboard.active.length }}</strong></div>
         <div><span>Ocupación</span><strong>{{ dashboard.active.length }} / {{ dashboard.capacity }}</strong></div>
@@ -201,6 +204,7 @@ onMounted(() => run(async () => { await refresh(); await loadAdmin() }))
       </section>
       <HistoryPanel :revision="historyRevision" @receipt="showReceipt" />
       <RevenuePanel v-if="canViewRevenue" :revision="cashRevision" />
+      <ShiftReportPanel v-if="canViewRevenue" :revision="shiftReportRevision" />
     </template>
     <p v-else-if="busy" role="status">Cargando estacionamiento…</p>
     <button v-else-if="session" @click="run(refresh)">Reintentar</button>

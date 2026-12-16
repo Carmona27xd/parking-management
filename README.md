@@ -21,7 +21,7 @@ Todas las operaciones de la API requieren sesión. Las contraseñas se almacenan
 
 - Administrador (`ADMIN`): opera el estacionamiento, configura capacidad y tarifa, crea y consulta usuarios y ve las últimas 100 acciones de auditoría.
 - Operador (`OPERATOR`): registra entradas y salidas y consulta el panel.
-- Encargado (`MANAGER`): por ahora tiene los mismos permisos operativos que el operador; se conserva el rol definido en el esquema para etapas posteriores.
+- Encargado (`MANAGER`): opera el estacionamiento y consulta ingresos y cierres de todos los cajeros. No administra usuarios ni configuración.
 
 La pantalla del administrador permite crear cuentas y asignarles un rol. Cada entrada y salida guarda el usuario responsable y un evento de auditoría dentro de la misma transacción. La creación de usuarios también se audita; los intentos de acceso exitosos y fallidos se guardan en `login_event`. Las estancias previas conservan sus responsables vacíos. La edición, desactivación y recuperación de contraseñas quedan para una entrega posterior.
 
@@ -52,7 +52,7 @@ Cada usuario autenticado opera su propio turno de caja. Puede tener un turno abi
 5. Imprime el comprobante o vuelve a consultarlo desde **Salidas recientes**. Contiene folio, estancia, placa, fechas, tarifa, total, método, recibido, cambio, turno y responsable. Las salidas históricas anteriores a caja conservan sus datos y no tienen comprobante de pago.
 6. Al terminar, cuenta el efectivo físico y pulsa **Cerrar turno**. El efectivo esperado es fondo inicial más cobros en efectivo; los cobros con tarjeta se muestran por separado. La diferencia es contado menos esperado: negativa indica faltante y positiva indica sobrante. Se muestran los últimos 20 cierres propios.
 
-Las aperturas y cierres quedan en auditoría. Una salida cobrada registra también al responsable, y su pago se vincula al turno. El cierre y los cobros usan el mismo bloqueo para que un cobro simultáneo quede incluido antes del cierre o sea rechazado si el turno ya se cerró. No se permiten nuevos cobros ni volver a cerrar un turno cerrado. Devoluciones, cancelaciones, retiros, depósitos durante el turno y consulta consolidada de todos los cajeros quedan para etapas posteriores.
+Las aperturas y cierres quedan en auditoría. Una salida cobrada registra también al responsable, y su pago se vincula al turno. El cierre y los cobros usan el mismo bloqueo para que un cobro simultáneo quede incluido antes del cierre o sea rechazado si el turno ya se cerró. No se permiten nuevos cobros ni volver a cerrar un turno cerrado. Devoluciones, cancelaciones, retiros y depósitos durante el turno quedan para etapas posteriores.
 
 La migración `V4__cash_operations.sql` crea turnos y pagos sin inventar pagos para las salidas anteriores. La API de salida ahora recibe `{ "method": "CASH", "received": 50, "expectedAmount": 25 }` y devuelve `{ "stay": ..., "receipt": ... }`. El cálculo previo está en `GET /api/parking/stays/{id}/quote`; el comprobante, en `GET /api/parking/stays/{id}/receipt`.
 
@@ -69,6 +69,20 @@ Todos los usuarios con sesión pueden consultar el historial completo desde **Hi
 - Las entradas y salidas nuevas refrescan el historial conservando los filtros. La paginación usa desplazamiento: si otro cajero agrega registros entre consultas, las posiciones pueden cambiar.
 
 La API es `GET /api/parking/history?plate=ABC&status=EXITED&from=2026-12-01&to=2026-12-13&page=1&pageSize=20`. Devuelve `items`, `total`, `page`, `pageSize` y `totalPages`. La página empieza en 1; el tamaño permitido por API es de 1 a 100. Si se solicita una página superior a la última, devuelve la última disponible. Sin resultados devuelve `items: []`, `totalPages: 0` y `page: 1`. La migración `V5__history_indexes.sql` agrega índices y conserva los registros existentes.
+
+## Consulta consolidada de cierres
+
+Administrador y encargado pueden consultar **Cierres de caja** de todos los usuarios, con filtros por cajero y fecha de cierre. La consulta es de solo lectura: cerrar un turno sigue siendo una operación de su propio cajero.
+
+- Solo incluye turnos cerrados. Los cajeros con cierres anteriores siguen apareciendo en el selector aunque estén inactivos.
+- Las fechas corresponden al **cierre** en `America/Mexico_City`, con ambos días incluidos. El rango inicial es de 30 días y se permite consultar entre 1 y 366 días.
+- Cada fila muestra cajero, apertura, cierre, fondo inicial, cantidad de pagos, cobros por método, efectivo esperado, contado y diferencia. El efectivo esperado es fondo inicial más cobros en efectivo.
+- Los totales corresponden a **todos** los cierres filtrados, independientemente de la página. Faltantes y sobrantes se suman por separado como importes positivos. Por ejemplo, diferencias de -5 y +5 dan faltantes de 5, sobrantes de 5 y diferencia neta de 0.
+- Cada cierre incluye todos los pagos de su turno, aunque se cobraran otro día. Estos totales pueden diferir del reporte de ingresos, que filtra por fecha de pago.
+- La tabla se ordena por cierre e identificador descendentes y permite 10, 20 o 50 filas por página. Al consultar nuevos filtros vuelve a la página 1; al navegar conserva los filtros aplicados.
+- Abrir o cerrar la caja propia refresca esta consulta. Para incluir cierres recientes de otros cajeros, pulsa **Consultar cierres**.
+
+API: `GET /api/reports/shifts?from=2026-12-01&to=2026-12-16&cashierId=2&page=1&pageSize=20`. Sin `cashierId` incluye todos. Las fechas omitidas siguen el mismo criterio del reporte de ingresos. Devuelve rango, cajero, zona horaria, `totals`, `items` y paginación; `totals.shiftCount` es el total de cierres. El tamaño de página permitido por API es de 1 a 100. Una página superior a la última se ajusta a la última disponible; sin resultados devuelve página 1, cero páginas y una lista vacía. `GET /api/reports/cashiers` devuelve identificador, nombre y estado de usuarios con algún cierre registrado. Ambas rutas requieren administrador o encargado. La migración `V7__closed_shift_indexes.sql` agrega índices sin modificar los turnos existentes.
 
 ## Reportes de ingresos
 
@@ -102,3 +116,5 @@ El sistema está limitado a uso local; el despliegue corresponde a una etapa pos
 Flyway aplica automáticamente los archivos SQL en `backend/src/main/resources/db/migration/` al arrancar Spring Boot. `V1__parking.sql` crea las tablas, las restricciones y la configuración inicial. Para cambiar el esquema, agrega una migración como `V2__descripcion_del_cambio.sql`. Conserva intactas las migraciones que ya se aplicaron. La prueba HTTP de CI arranca con una base nueva y verifica el flujo sobre el esquema creado por Flyway.
 
 CI también ejecuta `scripts/revenue-smoke.mjs` para validar permisos, rangos, filtros por método y totales de pagos reales. En su base desechable carga `scripts/revenue-fixtures.sql` y repite el script con `REVENUE_BOUNDARIES=1` para verificar medianoche en CDMX, precisión decimal y exclusión de fondos, cambio y estancias sin pago. Esos fixtures son exclusivos de pruebas; no se deben cargar en una base de operación.
+
+`scripts/shift-reports-smoke.mjs` valida permisos, consulta de otros cajeros y conciliación con pagos reales. CI carga `scripts/shift-reports-fixtures.sql` únicamente en la base desechable y ejecuta el script con `SHIFT_REPORT_FIXTURES=1` para comprobar medianoche en CDMX, empates de fechas entre páginas, cajeros inactivos, exclusión de turnos abiertos y faltantes/sobrantes separados. No cargues estos fixtures en una base de operación.
