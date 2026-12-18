@@ -3,6 +3,8 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import RevenuePanel from './RevenuePanel.vue'
 import { accountRequest } from './admin'
+import { downloadCsv } from './downloadCsv'
+vi.mock('./downloadCsv', () => ({ downloadCsv: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('./admin', () => ({ accountRequest: vi.fn() }))
 enableAutoUnmount(afterEach)
 beforeEach(() => vi.resetAllMocks())
@@ -74,4 +76,17 @@ it('permite reintentar y refresca con los filtros aplicados después de un cobro
   const query = new URLSearchParams(vi.mocked(accountRequest).mock.lastCall![0].split('?')[1])
   expect(query.get('method')).toBe('ALL')
   expect(accountRequest).toHaveBeenCalledTimes(3)
+})
+
+it('exporta las fechas y método del reporte mostrado, no los cambios pendientes', async () => {
+  vi.mocked(accountRequest).mockResolvedValue(report)
+  const view = mount(RevenuePanel, { props: { revision: 0 } })
+  await flushPromises()
+  await view.get('#revenue-method').setValue('CARD')
+  await view.findAll('button').find(b => b.text() === 'Descargar ingresos CSV')!.trigger('click')
+  await flushPromises()
+  const query = new URLSearchParams(vi.mocked(downloadCsv).mock.lastCall![0].split('?')[1])
+  expect(query.get('from')).toBe(report.from)
+  expect(query.get('to')).toBe(report.to)
+  expect(query.get('method')).toBe('ALL')
 })
