@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { accountRequest } from './admin'
 import { money, type Shift } from './cash'
+import { downloadCsv } from './downloadCsv'
 interface Cashier { id: number; username: string; active: boolean }
 interface Totals { shiftCount: number; paymentCount: number; cashTotal: number; cardTotal: number; openingCash: number
   expectedCash: number; countedCash: number; difference: number; shortage: number; surplus: number }
@@ -18,6 +19,7 @@ const cashiers = ref<Cashier[]>([])
 const data = ref<Report>()
 const busy = ref(false)
 const error = ref('')
+const exporting = ref(false)
 let applied = { from: from.value, to: to.value, cashierId: '', pageSize: 20 }
 let pendingPage: number | undefined
 const dateTime = new Intl.DateTimeFormat('es-MX', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Mexico_City' })
@@ -51,6 +53,14 @@ function search() {
   return load(1)
 }
 onMounted(() => load(1))
+async function exportCsv() {
+  if (busy.value || exporting.value || !data.value) return
+  exporting.value = true; error.value = ''
+  const filters = { from: data.value.from, to: data.value.to, cashierId: data.value.cashierId == null ? '' : String(data.value.cashierId) }
+  try { await downloadCsv('/reports/shifts.csv?' + new URLSearchParams(filters), 'cierres-caja.csv') }
+  catch (failure) { error.value = failure instanceof Error ? failure.message : 'No se pudo descargar el CSV.' }
+  finally { exporting.value = false }
+}
 watch(() => props.revision, () => load(data.value?.page ?? 1))
 </script>
 
@@ -65,6 +75,7 @@ watch(() => props.revision, () => load(data.value?.page ?? 1))
       <div><label for="shifts-size">Por página</label><select id="shifts-size" v-model.number="pageSize" :disabled="busy"><option :value="10">10</option><option :value="20">20</option><option :value="50">50</option></select></div>
       <button :disabled="busy">Consultar cierres</button>
     </form>
+    <p><button class="secondary" :disabled="busy || exporting || !data" @click="exportCsv">{{ exporting ? 'Descargando…' : 'Descargar cierres CSV' }}</button> Todos los cierres de los filtros aplicados, en todas las páginas.</p>
     <p v-if="error" class="message error" role="alert">{{ error }}</p>
     <p v-if="busy" role="status">Consultando cierres…</p>
     <template v-if="data">

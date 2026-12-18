@@ -3,6 +3,8 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import ShiftReportPanel from './ShiftReportPanel.vue'
 import { accountRequest } from './admin'
+import { downloadCsv } from './downloadCsv'
+vi.mock('./downloadCsv', () => ({ downloadCsv: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('./admin', () => ({ accountRequest: vi.fn() }))
 enableAutoUnmount(afterEach)
 const cashiers = [{ id: 1, username: 'cashier', active: true }, { id: 2, username: 'old-cashier', active: false }]
@@ -86,4 +88,18 @@ it('permite reintentar y refresca el reporte después de cerrar caja', async () 
   await flushPromises()
   expect(accountRequest).toHaveBeenCalledTimes(6)
   expect(view.find('table').exists()).toBe(true)
+})
+
+it('descarga todos los cierres del cajero consultado y muestra un fallo de descarga', async () => {
+  vi.mocked(accountRequest).mockImplementation(path => Promise.resolve(path === '/reports/cashiers' ? cashiers : { ...report, cashierId: 2 }))
+  vi.mocked(downloadCsv).mockRejectedValueOnce(new Error('No se pudo descargar.'))
+  const view = mount(ShiftReportPanel, { props: { revision: 0 } })
+  await flushPromises()
+  await view.get('#shifts-cashier').setValue('1')
+  await view.findAll('button').find(b => b.text() === 'Descargar cierres CSV')!.trigger('click')
+  await flushPromises()
+  const query = new URLSearchParams(vi.mocked(downloadCsv).mock.lastCall![0].split('?')[1])
+  expect(query.get('cashierId')).toBe('2')
+  expect(query.has('page')).toBe(false)
+  expect(view.get('[role="alert"]').text()).toContain('No se pudo descargar.')
 })

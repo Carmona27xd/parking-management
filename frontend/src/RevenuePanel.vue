@@ -2,6 +2,7 @@
 import { onMounted, ref, watch } from 'vue'
 import { accountRequest } from './admin'
 import { money } from './cash'
+import { downloadCsv } from './downloadCsv'
 
 interface Totals { paymentCount: number; cashCount: number; cardCount: number; cashTotal: number; cardTotal: number; total: number }
 interface Report { from: string; to: string; method: string; timeZone: string; totals: Totals; days: (Totals & { date: string })[] }
@@ -15,6 +16,7 @@ const method = ref('ALL')
 const data = ref<Report>()
 const error = ref('')
 const busy = ref(false)
+const exporting = ref(false)
 let applied = { from: from.value, to: to.value, method: 'ALL' }
 let pending = false
 const date = (value: string) => value.split('-').reverse().join('/')
@@ -42,6 +44,15 @@ function search() {
   return load()
 }
 onMounted(load)
+async function exportCsv() {
+  if (busy.value || exporting.value || !data.value) return
+  exporting.value = true; error.value = ''
+  // The response contains the effective dates, including server defaults.
+  const filters = { from: data.value.from, to: data.value.to, method: data.value.method }
+  try { await downloadCsv('/reports/revenue.csv?' + new URLSearchParams(filters), 'ingresos.csv') }
+  catch (failure) { error.value = failure instanceof Error ? failure.message : 'No se pudo descargar el CSV.' }
+  finally { exporting.value = false }
+}
 watch(() => props.revision, load)
 </script>
 
@@ -55,6 +66,7 @@ watch(() => props.revision, load)
       <div><label for="revenue-method">Método de pago</label><select id="revenue-method" v-model="method" :disabled="busy"><option value="ALL">Todos</option><option value="CASH">Efectivo</option><option value="CARD">Tarjeta</option></select></div>
       <button :disabled="busy">Consultar ingresos</button>
     </form>
+    <p><button class="secondary" :disabled="busy || exporting || !data" @click="exportCsv">{{ exporting ? 'Descargando…' : 'Descargar ingresos CSV' }}</button> Exporta el desglose diario de la consulta aplicada.</p>
     <p v-if="error" class="message error" role="alert">{{ error }}</p>
     <p v-if="busy" role="status">Consultando ingresos…</p>
     <template v-if="data">

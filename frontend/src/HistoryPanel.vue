@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { parkingRequest } from './api'
 import { money } from './cash'
+import { downloadCsv } from './downloadCsv'
 
 interface HistoryRow {
   id: number; plate: string; enteredAt: string; exitedAt: string | null; hourlyRate: number
@@ -19,6 +20,7 @@ const pageSize = ref(20)
 const data = ref<HistoryPage>()
 const busy = ref(false)
 const error = ref('')
+const exporting = ref(false)
 let applied = { plate: '', status: 'ALL', from: '', to: '', pageSize: 20 }
 let pendingPage: number | undefined
 const formatter = new Intl.DateTimeFormat('es-MX', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Mexico_City' })
@@ -55,6 +57,14 @@ function reset() {
   plate.value = ''; status.value = 'ALL'; from.value = ''; to.value = ''; pageSize.value = 20
   return search()
 }
+async function exportCsv() {
+  if (exporting.value || busy.value || !data.value) return
+  exporting.value = true; error.value = ''
+  const { pageSize: ignored, ...filters } = applied
+  try { await downloadCsv('/parking/history.csv?' + new URLSearchParams(filters), 'historial.csv') }
+  catch (failure) { error.value = failure instanceof Error ? failure.message : 'No se pudo descargar el CSV.' }
+  finally { exporting.value = false }
+}
 onMounted(() => load(1))
 watch(() => props.revision, () => load(data.value?.page ?? 1))
 </script>
@@ -72,6 +82,7 @@ watch(() => props.revision, () => load(data.value?.page ?? 1))
       <button :disabled="busy">Buscar historial</button>
       <button type="button" class="secondary" :disabled="busy" @click="reset">Limpiar filtros</button>
     </form>
+    <p><button class="secondary" :disabled="busy || exporting || !data" @click="exportCsv">{{ exporting ? 'Descargando…' : 'Descargar historial CSV' }}</button> Todos los resultados de los filtros aplicados, en todas las páginas.</p>
     <p v-if="error" class="message error" role="alert">{{ error }}</p>
     <p v-if="busy" role="status">Consultando historial…</p>
     <template v-if="data">

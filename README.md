@@ -97,6 +97,20 @@ Administrador y encargado pueden consultar **Reporte de ingresos**. El operador 
 
 API: `GET /api/reports/revenue?from=2026-12-01&to=2026-12-14&method=ALL`. `method` acepta `ALL`, `CASH` o `CARD`. Si se omite hasta, se usa hoy en CDMX; si se omite desde, se usan los 29 días anteriores a hasta. Devuelve rango efectivo, zona horaria, `totals` y `days`; sin pagos, los totales son cero y `days` es vacío. La migración `V6__revenue_indexes.sql` agrega índices sobre fecha y método sin modificar pagos existentes.
 
+## Exportación a CSV
+
+Cada sección tiene su propia descarga: **Descargar historial CSV**, **Descargar ingresos CSV** y **Descargar cierres CSV**. Primero aplica los filtros con Buscar/Consultar y después descarga. Los cambios pendientes del formulario no modifican la descarga. Los archivos incluyen todos los resultados filtrados, independientemente de la página visible; los datos se vuelven a consultar al descargar.
+
+- **Historial:** disponible para cualquier usuario con sesión. Incluye folio, placa, estado, entrada, salida, tarifa, importe, método de pago, responsables y existencia de comprobante. Conserva los mismos filtros de placa, estado y fecha de entrada.
+- **Ingresos:** exclusivo de administrador y encargado. Incluye el desglose diario por fecha de cobro, con importes y cantidad de pagos por método. Respeta el rango y método del reporte consultado.
+- **Cierres:** exclusivo de administrador y encargado. Incluye todos los turnos cerrados por fecha de cierre y cajero, con fondo, cobros, esperado, contado, diferencia, faltante y sobrante por turno.
+
+Los archivos se llaman `historial.csv`, `ingresos.csv` y `cierres-caja.csv`. Usan UTF-8 con BOM, comas como separadores y saltos CRLF. Los campos entre comillas conservan comas, comillas y saltos de línea; el texto que podría interpretarse como fórmula lleva un apóstrofo inicial. Los importes se exportan con dos decimales, punto decimal y sin símbolo de moneda; los negativos siguen siendo números. Las fechas con hora incluyen el desfase de Ciudad de México y las fechas del desglose diario usan `AAAA-MM-DD`. Los campos sin registro quedan vacíos. Sin resultados se descarga únicamente la fila de encabezados.
+
+Cada CSV contiene filas de datos, sin una fila adicional de totales que pudiera duplicar importes al sumarlos. Los filtros y validaciones son los mismos de las consultas JSON. La exportación de historial y cierres reutiliza páginas internas dentro de una sola transacción con vista consistente, para que nuevas operaciones no desplacen filas entre lotes. El archivo completo se genera en memoria en esta versión local.
+
+Rutas: `GET /api/parking/history.csv?plate=ABC&status=EXITED&from=2026-12-01&to=2026-12-16`, `GET /api/reports/revenue.csv?from=2026-12-01&to=2026-12-16&method=CASH` y `GET /api/reports/shifts.csv?from=2026-12-01&to=2026-12-16&cashierId=2`. No usan `page` ni `pageSize`: siempre exportan el resultado completo. Mantienen los permisos de la sección y devuelven archivos como adjuntos sin caché. No requieren una nueva migración.
+
 ## Verificaciones
 
 GitHub Actions construye las imágenes, ejecuta las pruebas de Vitest, comprueba los tipos y el build de Vue, ejecuta Maven y prueba el flujo completo por HTTP contra PostgreSQL. El workflow está configurado para PR y push a `develop` y `main`. Para volverlo obligatorio, marca `parking-flow` como check requerido en las reglas de ambas ramas de GitHub.
@@ -118,3 +132,5 @@ Flyway aplica automáticamente los archivos SQL en `backend/src/main/resources/d
 CI también ejecuta `scripts/revenue-smoke.mjs` para validar permisos, rangos, filtros por método y totales de pagos reales. En su base desechable carga `scripts/revenue-fixtures.sql` y repite el script con `REVENUE_BOUNDARIES=1` para verificar medianoche en CDMX, precisión decimal y exclusión de fondos, cambio y estancias sin pago. Esos fixtures son exclusivos de pruebas; no se deben cargar en una base de operación.
 
 `scripts/shift-reports-smoke.mjs` valida permisos, consulta de otros cajeros y conciliación con pagos reales. CI carga `scripts/shift-reports-fixtures.sql` únicamente en la base desechable y ejecuta el script con `SHIFT_REPORT_FIXTURES=1` para comprobar medianoche en CDMX, empates de fechas entre páginas, cajeros inactivos, exclusión de turnos abiertos y faltantes/sobrantes separados. No cargues estos fixtures en una base de operación.
+
+Para las descargas, CI carga `scripts/csv-fixtures.sql` solo en la base desechable y ejecuta `scripts/csv-smoke.mjs`. Verifica exportaciones completas de 105 estancias y cierres, filtros, permisos, importes, fechas, UTF-8, texto con comillas/saltos, campos que podrían ser fórmulas y resultados vacíos.

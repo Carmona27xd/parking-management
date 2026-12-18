@@ -3,6 +3,8 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import HistoryPanel from './HistoryPanel.vue'
 import { parkingRequest } from './api'
+import { downloadCsv } from './downloadCsv'
+vi.mock('./downloadCsv', () => ({ downloadCsv: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('./api', () => ({ parkingRequest: vi.fn() }))
 enableAutoUnmount(afterEach)
 beforeEach(() => vi.resetAllMocks())
@@ -99,4 +101,22 @@ it('repite la consulta si ocurre una entrada mientras se carga el historial', as
   await flushPromises()
   expect(parkingRequest).toHaveBeenCalledTimes(2)
   expect(view.text()).toContain('de 22 estancias')
+})
+
+it('exporta filtros aplicados sin la página ni cambios pendientes del formulario', async () => {
+  vi.mocked(parkingRequest).mockResolvedValue(page)
+  const view = mount(HistoryPanel, { props: { revision: 0 } })
+  await flushPromises()
+  await view.get('#history-plate').setValue('ABC')
+  await view.get('#history-status').setValue('EXITED')
+  await view.get('form').trigger('submit')
+  await flushPromises()
+  await view.get('#history-plate').setValue('DRAFT')
+  await view.findAll('button').find(b => b.text() === 'Descargar historial CSV')!.trigger('click')
+  await flushPromises()
+  const params = new URLSearchParams(vi.mocked(downloadCsv).mock.lastCall![0].split('?')[1])
+  expect(params.get('plate')).toBe('ABC')
+  expect(params.get('status')).toBe('EXITED')
+  expect(params.has('page')).toBe(false)
+  expect(params.has('pageSize')).toBe(false)
 })
