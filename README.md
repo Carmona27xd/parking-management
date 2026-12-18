@@ -17,6 +17,28 @@ Abre [http://localhost:8080](http://localhost:8080) e inicia sesión con el usua
 
 La contraseña inicial debe tener al menos 12 caracteres y como máximo 72 bytes UTF-8. Solo se utiliza para crear el primer administrador si no existe un administrador; cambiar la variable no cambia una contraseña ya guardada. No guardes contraseñas reales en el repositorio.
 
+## Datos ficticios para pruebas locales
+
+Con los servicios locales iniciados, carga el conjunto de demostración:
+
+```powershell
+docker compose --profile tools run --rm seed
+```
+
+Agrega **4500 estancias** con placas `ZZ000001` a `ZZ004500`, distribuidas en los últimos 90 días. Incluye pagos en efectivo y tarjeta, tarifas históricas, comprobantes, auditoría, accesos y 270 turnos de caja (267 cerrados con diferencias de efectivo y tres abiertos). Algunas salidas históricas no tienen pago, para probar ese caso. Hasta seis vehículos quedan dentro, según la disponibilidad, dejando un lugar libre cuando es posible. Los registros auxiliares se agregan además de las 4500 estancias.
+
+| Usuario | Rol |
+| --- | --- |
+| `demo.admin` | Administrador |
+| `demo.encargado` | Encargado |
+| `demo.cajero1`, `demo.cajero2`, `demo.cajero3` | Operador |
+
+Todos usan la contraseña local **`DemoParking2026!`**. Abre [http://localhost:8080](http://localhost:8080) para probar filtros, paginación, reportes, CSV y cobros. Los cajeros ya tienen turno abierto; el administrador debe abrir el suyo para cobrar.
+
+La carga conserva los datos existentes, las contraseñas y la configuración del estacionamiento. Se ejecuta en una transacción y guarda un marcador en `local_demo_seed`: repetir el comando no duplica registros, actualiza fechas ni deshace operaciones manuales. Si ya existe un usuario o placa reservados sin ese marcador, aborta sin cambios. No borres el volumen si quieres conservar tu trabajo.
+
+Este servicio pertenece exclusivamente al Compose local, exige el usuario local de PostgreSQL con privilegios de superusuario y no está disponible en `compose.production.yaml`. No se ejecuta automáticamente ni mediante migraciones Flyway.
+
 ## Usuarios y auditoría
 
 Todas las operaciones de la API requieren sesión. Las contraseñas se almacenan con BCrypt; las operaciones que modifican datos requieren un token CSRF. El cierre de sesión invalida la sesión del servidor.
