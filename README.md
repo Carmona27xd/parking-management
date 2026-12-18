@@ -4,6 +4,8 @@ App web de portafolio para operar un estacionamiento de una sucursal. Incluye en
 
 ## Arranque local
 
+Para preparar un servidor con HTTPS, secretos y respaldos consulta la [guía de despliegue](deploy/README.md). La configuración de producción usa `compose.production.yaml` y el proyecto `parking-production`, separados del Compose local que se describe aquí.
+
 Con Docker Desktop iniciado, desde esta carpeta ejecuta:
 
 ```powershell
