@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { parkingRequest } from './api'
 import { accountRequest } from './admin'
 import type { SessionUser } from './auth'
@@ -121,23 +121,54 @@ function showReceipt(id: number) {
 }
 
 onMounted(() => run(async () => { await refresh(); await loadAdmin() }))
+
+const page = ref('')
+const sections = [
+  ['entry','Registrar entrada','M14 4h6v16h-6 M3 12h13 M10 6l6 6-6 6','#13a77b'],
+  ['active','Vehículos dentro','M3 17V9l3-5h12l3 5v8H3ZM3 10h18M6 14h2m8 0h2M5 17v3m14-3v3','#1687da'],
+  ['cash','Mi caja','M3 7h18v14H3zM7 7V3h10v4M7 11h1m3 0h1m3 0h2M3 15h18m-10 3h2','#e89019'],
+  ['recent','Salidas recientes','M10 4H4v16h6M8 12h13m-6-6 6 6-6 6','#00a1ba'],
+  ['history','Historial','M3 5v5h5M3 10a9 9 0 1 1 1 7M12 7v5l4 2','#7762cc'],
+  ['revenue','Ingresos','M4 20v-6h3v6zM11 20V9h3v11zM18 20V4h3v16z','#489d36'],
+  ['shifts','Cierres de caja','M5 4h14v17H5zM9 3h6v4H9zM8 14l3 3 5-6','#287ac5'],
+  ['users','Usuarios','M15 21v-2a6 6 0 0 0-12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4q6 4 0 8m0 2q5 1 4 7','#cc6089'],
+  ['audit','Auditoría','M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6','#5776bd'],
+  ['config','Configuración','M3 6h4m4 0h10M3 12h11m4 0h3M3 18h4m4 0h10M7 4h4v4H7zM14 10h4v4h-4zM7 16h4v4H7z','#547c93']
+] as const
+const available = computed(() => sections.filter(([id]) =>
+  ['users','audit','config'].includes(id) ? session.value?.role === 'ADMIN'
+    : ['revenue','shifts'].includes(id) ? canViewRevenue.value : true))
+function navigate(id = '') {
+  page.value = id
+  selectedStay.value = undefined
+  receipt.value = undefined
+  notice.value = ''
+  nextTick(() => document.querySelector<HTMLElement>('main h1')?.focus())
+}
 </script>
 
 <template>
   <main class="shell">
-    <h1>Operación</h1>
+    <button v-if="page" class="secondary back" :disabled="busy" @click="navigate()">← Panel principal</button>
+    <h1 :class="{ srOnly: page }" tabindex="-1">{{ available.find(item => item[0] === page)?.[1] ?? 'Panel principal' }}</h1>
     <p v-if="error" class="message error" role="alert">{{ error }}</p>
     <p v-if="notice" class="message notice" role="status">{{ notice }}</p>
     <CheckoutPanel v-if="selectedStay !== undefined" :key="selectedStay" :stay-id="selectedStay" @cancel="selectedStay = undefined" @completed="paymentCompleted" />
     <ReceiptPanel v-if="receipt" :receipt="receipt" />
     <template v-if="dashboard">
-      <CashPanel :revision="cashRevision" @changed="cashChanged" />
-      <div class="summary">
+      <div v-show="page === 'cash'"><CashPanel :revision="cashRevision" @changed="cashChanged" /></div>
+      <div v-show="!page" class="summary">
         <div><span>Lugares disponibles</span><strong>{{ dashboard.capacity - dashboard.active.length }}</strong></div>
         <div><span>Ocupación</span><strong>{{ dashboard.active.length }} / {{ dashboard.capacity }}</strong></div>
         <div><span>Tarifa por hora iniciada</span><strong>{{ money.format(dashboard.hourlyRate) }} <small>MXN</small></strong></div>
       </div>
-      <section class="panel">
+      <nav v-if="!page" class="tiles" aria-label="Secciones">
+        <button v-for="[id, label, path, color] in available" :key="id" :data-section="id" @click="navigate(id)">
+          <span :style="{ backgroundColor: color }"><svg aria-hidden="true" viewBox="0 0 24 24"><path :d="path" /></svg></span>
+          {{ label }}<b aria-hidden="true">›</b>
+        </button>
+      </nav>
+      <section v-show="page === 'entry'" class="panel">
         <h2>Registrar entrada</h2>
         <form @submit.prevent="registerEntry">
           <label for="plate">Placa</label>
@@ -148,8 +179,8 @@ onMounted(() => run(async () => { await refresh(); await loadAdmin() }))
           <p v-if="dashboard.active.length >= dashboard.capacity" class="muted">El estacionamiento está lleno.</p>
         </form>
       </section>
-      <ConfigPanel v-if="session?.role === 'ADMIN'" :capacity="dashboard.capacity" :hourly-rate="dashboard.hourlyRate" @saved="configurationSaved" />
-      <section v-if="session?.role === 'ADMIN'" class="panel">
+      <div v-show="page === 'config'"><ConfigPanel v-if="session?.role === 'ADMIN'" :capacity="dashboard.capacity" :hourly-rate="dashboard.hourlyRate" @saved="configurationSaved" /></div>
+      <section v-show="page === 'users'" v-if="session?.role === 'ADMIN'" class="panel">
         <h2>Usuarios</h2>
         <form @submit.prevent="createAccount">
           <label for="new-user">Nuevo usuario</label>
@@ -161,6 +192,8 @@ onMounted(() => run(async () => { await refresh(); await loadAdmin() }))
           <button :disabled="busy">Crear usuario</button>
         </form>
         <ul><li v-for="account in accounts" :key="account.id">{{ account.username }} · {{ account.role }}</li></ul>
+      </section>
+      <section v-show="page === 'audit'" v-if="session?.role === 'ADMIN'" class="panel">
         <h2>Auditoría reciente</h2>
         <p v-if="!audit.length" class="muted">Sin movimientos.</p>
         <div v-else class="table-wrap"><table>
@@ -168,7 +201,7 @@ onMounted(() => run(async () => { await refresh(); await loadAdmin() }))
           <tbody><tr v-for="event in audit" :key="event.id"><td>{{ date.format(new Date(event.occurred_at)) }}</td><td>{{ event.actor }}</td><td>{{ actionLabels[event.action] ?? event.action }}</td><td><template v-if="event.target_config_id">{{ configDescription(event.previous_config) }} → {{ configDescription(event.new_config) }}</template><template v-else-if="event.target_shift_id">Turno #{{ event.target_shift_id }}</template><template v-else>{{ event.target_stay_id ? 'Estancia ' + event.target_stay_id : 'Usuario ' + event.target_user_id }}</template></td></tr></tbody>
         </table></div>
       </section>
-      <section class="panel">
+      <section v-show="page === 'active'" class="panel">
         <h2>Vehículos dentro</h2>
         <p v-if="!dashboard.active.length" class="muted">No hay vehículos estacionados.</p>
         <div v-else class="table-wrap">
@@ -185,7 +218,7 @@ onMounted(() => run(async () => { await refresh(); await loadAdmin() }))
           </table>
         </div>
       </section>
-      <section class="panel">
+      <section v-show="page === 'recent'" class="panel">
         <h2>Salidas recientes</h2>
         <p v-if="!dashboard.recent.length" class="muted">Aún no hay salidas registradas.</p>
         <div v-else class="table-wrap">
@@ -202,9 +235,9 @@ onMounted(() => run(async () => { await refresh(); await loadAdmin() }))
           </table>
         </div>
       </section>
-      <HistoryPanel :revision="historyRevision" @receipt="showReceipt" />
-      <RevenuePanel v-if="canViewRevenue" :revision="cashRevision" />
-      <ShiftReportPanel v-if="canViewRevenue" :revision="shiftReportRevision" />
+      <div v-show="page === 'history'"><HistoryPanel :revision="historyRevision" @receipt="showReceipt" /></div>
+      <div v-show="page === 'revenue'"><RevenuePanel v-if="canViewRevenue" :revision="cashRevision" /></div>
+      <div v-show="page === 'shifts'"><ShiftReportPanel v-if="canViewRevenue" :revision="shiftReportRevision" /></div>
     </template>
     <p v-else-if="busy" role="status">Cargando estacionamiento…</p>
     <button v-else-if="session" @click="run(refresh)">Reintentar</button>
