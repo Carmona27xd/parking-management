@@ -29,10 +29,13 @@ it('registra una entrada y una salida y actualiza el panel', async () => {
     .mockResolvedValueOnce(Response.json({ stay: exited, receipt: { id: 1, stayId: 1, shiftId: 1, username: 'operator', plate: active.plate, enteredAt: active.enteredAt, paidAt: exited.exitedAt, hourlyRate: 25, method: 'CASH', amount: 25, received: 50, change: 25 } }))
     .mockResolvedValueOnce(Response.json({ ...empty, recent: [exited] }))
 
-  const view = mount(App)
+  const view = mount(App, { attachTo: document.body })
   await flushPromises()
   expect(view.text()).toContain('0 / 12')
 
+  expect(view.get('#plate').isVisible()).toBe(false)
+  await view.get('[data-section="entry"]').trigger('click')
+  expect(view.get('#plate').isVisible()).toBe(true)
   await view.get('#plate').setValue('ABC-123')
   await view.get('form').trigger('submit')
   await flushPromises()
@@ -40,6 +43,9 @@ it('registra una entrada y una salida y actualiza el panel', async () => {
   expect(view.text()).toContain('1 / 12')
   expect(view.get('.notice').text()).toContain('Entrada registrada para ABC123')
 
+  await view.get('.back').trigger('click')
+  await view.get('[data-section="active"]').trigger('click')
+  expect(view.get('#plate').isVisible()).toBe(false)
   await view.get('button[aria-label="Registrar salida de ABC123"]').trigger('click')
   await flushPromises()
   await view.get('#received').setValue(50)
