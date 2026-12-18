@@ -13,7 +13,7 @@ beforeEach(() => vi.resetAllMocks())
 const shift = { id: 1, username: 'operator', openedAt: '2026-12-11T12:00:00Z', openingCash: 100, closedAt: null,
   countedCash: null, paymentCount: 2, cashTotal: 25, cardTotal: 25, expectedCash: 125, difference: null }
 const quote = { stayId: 1, plate: 'ABC123', amount: 25, hourlyRate: 25, billedHours: 1 }
-const receipt: Receipt = { id: 1, stayId: 1, shiftId: 1, username: 'operator', plate: 'ABC123', enteredAt: shift.openedAt,
+const receipt: Receipt = { brand: null, model: null, color: null, id: 1, stayId: 1, shiftId: 1, username: 'operator', plate: 'ABC123', enteredAt: shift.openedAt,
   paidAt: shift.openedAt, hourlyRate: 25, method: 'CASH', amount: 25, received: 50, change: 25 }
 
 it('abre caja con fondo inicial y muestra los totales por método', async () => {

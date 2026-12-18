@@ -50,6 +50,10 @@ tr:last-child td { border: 0; }
 .login-panel { max-width: 420px; margin-inline: auto; }
 .login-panel input { display: block; width: 100%; margin-bottom: 16px; }
 
+.vehicle-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); gap: 12px; margin: 16px 0; }
+.vehicle-fields input { display: block; width: 100%; margin-top: 6px; font-weight: 400; }
+.vehicle-info { display: block; color: #476073; overflow-wrap: anywhere; }
+
 @media screen {
   :root {
     color: #123c5c;

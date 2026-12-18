@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vehicleLabel } from './vehicle'
 import { computed, onMounted, ref } from 'vue'
 import { parkingRequest } from './api'
 import { type Checkout, type Quote, money } from './cash'
@@ -34,7 +35,7 @@ onMounted(refresh)
     <h2>Cobrar y registrar salida</h2>
     <p v-if="error" class="message error" role="alert">{{ error }}</p>
     <template v-if="quote">
-      <p><strong>{{ quote.plate }} · Total: {{ money(quote.amount) }} MXN</strong></p>
+      <p><strong>{{ quote.plate }} {{ vehicleLabel(quote) }} · Total: {{ money(quote.amount) }} MXN</strong></p>
       <p>{{ quote.billedHours }} hora(s) iniciada(s) a {{ money(quote.hourlyRate) }} MXN. El importe se vuelve a verificar al confirmar.</p>
       <form @submit.prevent="pay">
         <label for="payment-method">Método de pago</label>

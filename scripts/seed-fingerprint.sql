@@ -1,5 +1,6 @@
 -- Test support: one digest, without printing user data or password hashes.
 SELECT md5(jsonb_build_object(
+    'vehicles', (SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM vehicle t),
     'users', (SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM app_user t),
     'stays', (SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM stay t),
     'payments', (SELECT jsonb_agg(to_jsonb(t) ORDER BY id) FROM payment t),

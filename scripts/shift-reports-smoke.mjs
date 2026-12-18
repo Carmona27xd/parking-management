@@ -71,7 +71,7 @@ if (process.env.SHIFT_REPORT_FIXTURES === '1') {
   const shift = await request('/api/parking/cash/shifts', { openingCash: 100 }, 201)
   const amounts = []
   for (const method of ['CASH', 'CARD']) {
-    const stay = await request('/api/parking/stays', { plate: 'S' + suffix + (method === 'CASH' ? 'C' : 'D') }, 201)
+    const stay = await request('/api/parking/stays', { brand: 'Nissan', model: 'Versa', color: 'Azul', plate: 'S' + suffix + (method === 'CASH' ? 'C' : 'D') }, 201)
     const quote = await request(`/api/parking/stays/${stay.id}/quote`)
     await request(`/api/parking/stays/${stay.id}/exit`, { method, received: quote.amount, expectedAmount: quote.amount })
     amounts.push(quote.amount)

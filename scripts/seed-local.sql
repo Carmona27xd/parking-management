@@ -161,6 +161,22 @@ BEGIN
         (SELECT array_agg(m.id ORDER BY m.day_no, m.cashier_no) FROM seed_shift_map m), users);
     RAISE NOTICE 'Created 4500 demo stays: % completed, % active. Existing data and parking configuration were preserved.', completed_count, active_count;
 END $seed$;
+
+-- Also enrich demo stays created before V8, without replacing user-entered details.
+WITH demo AS (
+    SELECT id, n FROM local_demo_seed d,
+        unnest(d.stay_ids) WITH ORDINALITY AS seeded(id, n)
+    WHERE d.seed_key = 'parking-demo-4500-v1'
+), enriched AS (
+    UPDATE stay s SET
+        brand = (ARRAY['Nissan','Toyota','Mazda','Volkswagen','Chevrolet'])[1 + n % 5],
+        model = (ARRAY['Versa','Corolla','3','Jetta','Aveo'])[1 + n % 5],
+        color = (ARRAY['Azul','Rojo','Negro','Blanco','Gris','Plata'])[1 + n % 6]
+    FROM demo WHERE s.id = demo.id AND s.brand IS NULL AND s.model IS NULL AND s.color IS NULL
+    RETURNING s.vehicle_id, s.brand, s.model, s.color
+)
+UPDATE vehicle v SET brand = e.brand, model = e.model, color = e.color
+FROM enriched e WHERE v.id = e.vehicle_id AND v.brand IS NULL AND v.model IS NULL AND v.color IS NULL;
 COMMIT;
 
 SELECT count(*) AS demo_stays, count(*) FILTER (WHERE s.exited_at IS NULL) AS active,

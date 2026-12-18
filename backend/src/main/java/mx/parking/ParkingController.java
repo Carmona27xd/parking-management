@@ -18,7 +18,12 @@ public class ParkingController {
         this.history = history;
     }
 
-    record Entry(String plate) {}
+    record Entry(String plate, String brand, String model, String color) {}
+
+    @GetMapping("/vehicles")
+    java.util.Optional<ParkingService.Vehicle> vehicle(@RequestParam String plate) {
+        return parking.vehicle(plate);
+    }
 
     @GetMapping("/history")
     HistoryService.Page history(@RequestParam(defaultValue = "") String plate,
@@ -36,7 +41,7 @@ public class ParkingController {
     @PostMapping("/stays")
     @ResponseStatus(HttpStatus.CREATED)
     ParkingService.Stay enter(@RequestBody Entry entry) {
-        return parking.enter(entry.plate());
+        return parking.enter(entry.plate(), entry.brand(), entry.model(), entry.color());
     }
 
     @PostMapping("/stays/{id}/exit")

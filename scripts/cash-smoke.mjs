@@ -33,7 +33,7 @@ const password = 'Cash-smoke-test-123!'
 await login('admin', process.env.PARKING_ADMIN_PASSWORD)
 for (const username of [owner, other]) await request('/api/admin/users', { username, password, role: 'OPERATOR' }, 201)
 await login(owner, password)
-const stay = await (await request('/api/parking/stays', { plate: 'C' + suffix }, 201)).json()
+const stay = await (await request('/api/parking/stays', { brand: 'Nissan', model: 'Versa', color: 'Azul', plate: 'C' + suffix }, 201)).json()
 const quote = await (await request(`/api/parking/stays/${stay.id}/quote`, undefined, 200)).json()
 const card = { method: 'CARD', received: quote.amount, expectedAmount: quote.amount }
 await request(`/api/parking/stays/${stay.id}/exit`, card, 409)
@@ -54,7 +54,7 @@ assert.equal(paid.receipt.username, owner)
 await request(`/api/parking/stays/${stay.id}/exit`, card, 409)
 assert.deepEqual(await (await request(`/api/parking/stays/${stay.id}/receipt`, undefined, 200)).json(), paid.receipt)
 
-const second = await (await request('/api/parking/stays', { plate: 'D' + suffix }, 201)).json()
+const second = await (await request('/api/parking/stays', { brand: 'Nissan', model: 'Versa', color: 'Azul', plate: 'D' + suffix }, 201)).json()
 const secondQuote = await (await request(`/api/parking/stays/${second.id}/quote`)).json()
 await request(`/api/parking/stays/${second.id}/exit`, { method: 'CARD', received: secondQuote.amount, expectedAmount: secondQuote.amount }, 200)
 const totals = (await (await request('/api/parking/cash')).json()).active
@@ -67,14 +67,14 @@ await login(other, password)
 assert.equal((await (await request('/api/parking/cash')).json()).active, null)
 await request(`/api/parking/cash/shifts/${shift.id}/close`, { countedCash: 0 }, 404)
 await login(owner, password)
-const concurrent = await (await request('/api/parking/stays', { plate: 'E' + suffix }, 201)).json()
+const concurrent = await (await request('/api/parking/stays', { brand: 'Nissan', model: 'Versa', color: 'Azul', plate: 'E' + suffix }, 201)).json()
 const concurrentQuote = await (await request(`/api/parking/stays/${concurrent.id}/quote`)).json()
 const payload = { method: 'CARD', received: concurrentQuote.amount, expectedAmount: concurrentQuote.amount }
 const repeated = await Promise.all([request(`/api/parking/stays/${concurrent.id}/exit`, payload), request(`/api/parking/stays/${concurrent.id}/exit`, payload)])
 assert.deepEqual(repeated.map(r => r.status).sort(), [200, 409])
 assert.equal((await (await request('/api/parking/cash')).json()).active.paymentCount, 3)
 
-const racing = await (await request('/api/parking/stays', { plate: 'F' + suffix }, 201)).json()
+const racing = await (await request('/api/parking/stays', { brand: 'Nissan', model: 'Versa', color: 'Azul', plate: 'F' + suffix }, 201)).json()
 const racingQuote = await (await request(`/api/parking/stays/${racing.id}/quote`)).json()
 const [payResponse, closeResponse] = await Promise.all([
   request(`/api/parking/stays/${racing.id}/exit`, { method: 'CARD', received: racingQuote.amount, expectedAmount: racingQuote.amount }),

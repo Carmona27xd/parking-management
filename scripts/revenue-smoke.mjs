@@ -64,7 +64,7 @@ if (process.env.REVENUE_BOUNDARIES === '1') {
   const shift = await request('/api/parking/cash/shifts', { openingCash: 500 }, 201)
   let cashAmount = 0, cardAmount = 0
   for (const method of ['CASH', 'CARD']) {
-    const stay = await request('/api/parking/stays', { plate: 'R' + suffix + (method === 'CASH' ? 'C' : 'D') }, 201)
+    const stay = await request('/api/parking/stays', { brand: 'Nissan', model: 'Versa', color: 'Azul', plate: 'R' + suffix + (method === 'CASH' ? 'C' : 'D') }, 201)
     const quote = await request(`/api/parking/stays/${stay.id}/quote`)
     const checkout = await request(`/api/parking/stays/${stay.id}/exit`, { method, expectedAmount: quote.amount, received: method === 'CASH' ? quote.amount + 100 : quote.amount })
     if (method === 'CASH') { cashAmount = checkout.receipt.amount; assert.equal(checkout.receipt.change, 100) }

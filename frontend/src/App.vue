@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vehicleLabel, type VehicleDetails } from './vehicle'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { parkingRequest } from './api'
 import { accountRequest } from './admin'
@@ -15,7 +16,7 @@ const props = defineProps<{ user?: SessionUser }>()
 const canViewRevenue = computed(() => props.user?.roles.some(role => role === 'ADMIN' || role === 'MANAGER'))
 const session = computed(() => props.user ? { username: props.user.username, role: props.user.roles.includes('ADMIN') ? 'ADMIN' : props.user.roles[0] } : undefined)
 
-interface Stay {
+interface Stay extends VehicleDetails {
   id: number
   plate: string
   enteredAt: string
@@ -32,6 +33,20 @@ interface Dashboard {
 
 const dashboard = ref<Dashboard>()
 const plate = ref('')
+const emptyVehicle = () => ({ brand: '', model: '', color: '' })
+const vehicle = ref(emptyVehicle())
+
+function lookupVehicle() {
+  return run(async () => {
+    const found = await parkingRequest<VehicleDetails | null>('/vehicles?plate=' + encodeURIComponent(plate.value))
+    if (!found?.brand) {
+      notice.value = 'Sin datos previos para esta placa. Captura los datos del vehículo.'
+      return
+    }
+    vehicle.value = { brand: found.brand, model: found.model ?? '', color: found.color ?? '' }
+    notice.value = 'Revisa los datos de la visita anterior antes de registrar la entrada.'
+  })
+}
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -91,8 +106,9 @@ async function run(action: () => Promise<void>) {
 
 function registerEntry() {
   return run(async () => {
-    const stay = await parkingRequest<Stay>('/stays', { plate: plate.value })
+    const stay = await parkingRequest<Stay>('/stays', { plate: plate.value, ...vehicle.value })
     plate.value = ''
+    vehicle.value = emptyVehicle()
     notice.value = 'Entrada registrada para ' + stay.plate + '.'
     historyRevision.value++
     await refresh()
@@ -173,7 +189,15 @@ function navigate(id = '') {
         <form @submit.prevent="registerEntry">
           <label for="plate">Placa</label>
           <div class="entry-fields">
-            <input id="plate" v-model.trim="plate" maxlength="20" placeholder="ABC-123" autocomplete="off" required>
+            <input id="plate" :disabled="busy" @input="vehicle = emptyVehicle()" v-model.trim="plate" maxlength="20" placeholder="ABC-123" autocomplete="off" required>
+            <button type="button" class="secondary" :disabled="busy || !plate" @click="lookupVehicle">Buscar por placa</button>
+          </div>
+          <div class="vehicle-fields">
+            <label>Marca<input id="brand" v-model.trim="vehicle.brand" maxlength="60" placeholder="Nissan" :disabled="busy" required></label>
+            <label>Modelo<input id="model" v-model.trim="vehicle.model" maxlength="60" placeholder="Versa" :disabled="busy" required></label>
+            <label>Color<input id="color" v-model.trim="vehicle.color" maxlength="60" placeholder="Blanco" :disabled="busy" required></label>
+          </div>
+          <div>
             <button :disabled="busy || selectedStay !== undefined || dashboard.active.length >= dashboard.capacity">Registrar entrada</button>
           </div>
           <p v-if="dashboard.active.length >= dashboard.capacity" class="muted">El estacionamiento está lleno.</p>
@@ -209,7 +233,7 @@ function navigate(id = '') {
             <thead><tr><th>Placa</th><th>Entrada</th><th>Acción</th></tr></thead>
             <tbody>
               <tr v-for="stay in dashboard.active" :key="stay.id">
-                <td><strong class="plate">{{ stay.plate }}</strong></td>
+                <td><strong class="plate">{{ stay.plate }}</strong><small class="vehicle-info">{{ vehicleLabel(stay) }}</small></td>
                 <td>{{ date.format(new Date(stay.enteredAt)) }}</td>
                 <td><button class="secondary" :disabled="busy || selectedStay !== undefined" @click="registerExit(stay.id)"
                   :aria-label="'Registrar salida de ' + stay.plate">Registrar salida</button></td>
@@ -226,7 +250,7 @@ function navigate(id = '') {
             <thead><tr><th>Placa</th><th>Salida</th><th>Importe</th><th>Comprobante</th></tr></thead>
             <tbody>
               <tr v-for="stay in dashboard.recent" :key="stay.id">
-                <td><strong class="plate">{{ stay.plate }}</strong></td>
+                <td><strong class="plate">{{ stay.plate }}</strong><small class="vehicle-info">{{ vehicleLabel(stay) }}</small></td>
                 <td>{{ stay.exitedAt && date.format(new Date(stay.exitedAt)) }}</td>
                 <td>{{ stay.amount !== null && money.format(stay.amount) }} MXN</td>
                 <td><button class="secondary" :disabled="busy" @click="showReceipt(stay.id)">Ver comprobante</button></td>
