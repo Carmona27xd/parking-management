@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { vehicleLabel, type VehicleDetails } from './vehicle'
 import { computed, onMounted, ref, watch } from 'vue'
 import { parkingRequest } from './api'
 import { money } from './cash'
 import { downloadCsv } from './downloadCsv'
 
-interface HistoryRow {
+interface HistoryRow extends VehicleDetails {
   id: number; plate: string; enteredAt: string; exitedAt: string | null; hourlyRate: number
   amount: number | null; enteredBy: string | null; exitedBy: string | null
   paymentMethod: string | null; hasReceipt: boolean
@@ -92,7 +93,7 @@ watch(() => props.revision, () => load(data.value?.page ?? 1))
         <div class="table-wrap"><table>
           <thead><tr><th>Folio</th><th>Placa</th><th>Estado</th><th>Entrada</th><th>Salida</th><th>Tarifa</th><th>Importe</th><th>Pago</th><th>Responsables</th><th>Comprobante</th></tr></thead>
           <tbody><tr v-for="stay in data.items" :key="stay.id">
-            <td>#{{ stay.id }}</td><td><strong class="plate">{{ stay.plate }}</strong></td><td>{{ stay.exitedAt ? 'Finalizada' : 'Dentro' }}</td>
+            <td>#{{ stay.id }}</td><td><strong class="plate">{{ stay.plate }}</strong><small class="vehicle-info">{{ vehicleLabel(stay) }}</small></td><td>{{ stay.exitedAt ? 'Finalizada' : 'Dentro' }}</td>
             <td>{{ date(stay.enteredAt) }}</td><td>{{ stay.exitedAt ? date(stay.exitedAt) : 'Pendiente' }}</td>
             <td>{{ money(stay.hourlyRate) }}</td><td>{{ stay.amount !== null ? money(stay.amount) : 'Pendiente' }}</td>
             <td>{{ stay.paymentMethod === 'CASH' ? 'Efectivo' : stay.paymentMethod === 'CARD' ? 'Tarjeta' : 'Sin pago registrado' }}</td>

@@ -19,7 +19,7 @@ class HistoryService {
     private final JdbcClient db;
     private static final ZoneId ZONE = ZoneId.of("America/Mexico_City");
     HistoryService(JdbcClient db) { this.db = db; }
-    record Row(long id, String plate, OffsetDateTime enteredAt, OffsetDateTime exitedAt,
+    record Row(long id, String plate, String brand, String model, String color, OffsetDateTime enteredAt, OffsetDateTime exitedAt,
                BigDecimal hourlyRate, BigDecimal amount, String enteredBy, String exitedBy,
                String paymentMethod, boolean hasReceipt) {}
     record Page(List<Row> items, long total, int page, int pageSize, long totalPages) {}
@@ -54,7 +54,7 @@ class HistoryService {
         long pages = (total + size - 1) / size;
         int current = (int) Math.min(page, Math.max(1, pages));
         var query = db.sql("""
-            SELECT s.id, s.plate, s.entered_at, s.exited_at, s.hourly_rate, s.amount,
+            SELECT s.id, s.plate, s.brand, s.model, s.color, s.entered_at, s.exited_at, s.hourly_rate, s.amount,
                 entrant.username AS entered_by, cashier.username AS exited_by,
                 p.method AS payment_method, p.id IS NOT NULL AS has_receipt
             FROM stay s LEFT JOIN app_user entrant ON entrant.id = s.entered_by_user_id

@@ -64,7 +64,7 @@ public class ParkingService {
         return new Config(capacity, rate);
     }
 
-    public record Stay(long id, String plate, OffsetDateTime enteredAt, OffsetDateTime exitedAt,
+    public record Stay(long id, long vehicleId, String plate, String brand, String model, String color, OffsetDateTime enteredAt, OffsetDateTime exitedAt,
                        BigDecimal hourlyRate, BigDecimal amount) {}
 
     public record Dashboard(int capacity, BigDecimal hourlyRate, List<Stay> active, List<Stay> recent) {}
@@ -80,8 +80,24 @@ public class ParkingService {
         return new Dashboard(config.capacity(), config.hourlyRate(), active, recent);
     }
 
+    public record Vehicle(long id, String plate, String brand, String model, String color) {}
+
+    public java.util.Optional<Vehicle> vehicle(String plate) {
+        return db.sql("SELECT * FROM vehicle WHERE plate = :plate")
+            .param("plate", normalize(plate)).query(Vehicle.class).optional();
+    }
+
+    private static String detail(String value) {
+        if (value == null || !value.strip().matches("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} .'/&+()-]{0,59}"))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indica marca, modelo y color de hasta 60 caracteres.");
+        return value.strip();
+    }
+
     @Transactional
-    public Stay enter(String input) {
+    public Stay enter(String input, String brand, String model, String color) {
+        brand = detail(brand);
+        model = detail(model);
+        color = detail(color);
         String plate = normalize(input);
         // Serialize admissions so simultaneous arrivals cannot exceed capacity.
         Config config = db.sql("SELECT capacity, hourly_rate FROM parking_config WHERE id FOR UPDATE")
@@ -96,16 +112,17 @@ public class ParkingService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El estacionamiento está lleno.");
         }
         Stay stay = db.sql("""
-                INSERT INTO stay (plate, entered_at, hourly_rate, entered_by_user_id)
-                VALUES (:plate, :enteredAt, :rate, :actor) RETURNING *
+                INSERT INTO stay (plate, brand, model, color, entered_at, hourly_rate, entered_by_user_id)
+                VALUES (:plate, :brand, :model, :color, :enteredAt, :rate, :actor) RETURNING *
                 """)
+                .param("brand", brand).param("model", model).param("color", color)
                 .param("plate", plate).param("enteredAt", now())
                 .param("rate", config.hourlyRate()).param("actor", actor()).query(Stay.class).single();
         audit("STAY_ENTERED", stay.id());
         return stay;
     }
 
-    public record Quote(long stayId, String plate, OffsetDateTime enteredAt, OffsetDateTime quotedAt,
+    public record Quote(long stayId, String plate, String brand, String model, String color, OffsetDateTime enteredAt, OffsetDateTime quotedAt,
                         BigDecimal hourlyRate, long billedHours, BigDecimal amount) {}
 
     @Transactional(readOnly = true)
@@ -120,7 +137,7 @@ public class ParkingService {
     static Quote quote(Stay stay, OffsetDateTime at) {
         OffsetDateTime exit = at.isBefore(stay.enteredAt()) ? stay.enteredAt() : at;
         long hours = billedHours(Duration.between(stay.enteredAt(), exit));
-        return new Quote(stay.id(), stay.plate(), stay.enteredAt(), exit, stay.hourlyRate(), hours,
+        return new Quote(stay.id(), stay.plate(), stay.brand(), stay.model(), stay.color(), stay.enteredAt(), exit, stay.hourlyRate(), hours,
             stay.hourlyRate().multiply(BigDecimal.valueOf(hours)));
     }
 

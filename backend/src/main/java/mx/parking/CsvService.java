@@ -22,12 +22,12 @@ class CsvService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     byte[] history(String plate, String status, String from, String to) {
         Csv csv = new Csv();
-        csv.row("Folio", "Placa", "Estado", "Entrada_CDMX", "Salida_CDMX", "Tarifa_MXN", "Importe_MXN", "Metodo_pago", "Responsable_entrada", "Responsable_salida", "Tiene_comprobante");
+        csv.row("Folio", "Placa", "Marca", "Modelo", "Color", "Estado", "Entrada_CDMX", "Salida_CDMX", "Tarifa_MXN", "Importe_MXN", "Metodo_pago", "Responsable_entrada", "Responsable_salida", "Tiene_comprobante");
         int number = 1;
         HistoryService.Page page;
         do {
             page = history.history(plate, status, from, to, Integer.toString(number++), "100");
-            for (HistoryService.Row row : page.items()) csv.row(row.id(), row.plate(), row.exitedAt() == null ? "Dentro" : "Finalizada",
+            for (HistoryService.Row row : page.items()) csv.row(row.id(), row.plate(), row.brand(), row.model(), row.color(), row.exitedAt() == null ? "Dentro" : "Finalizada",
                 time(row.enteredAt()), time(row.exitedAt()), row.hourlyRate(), row.amount(), method(row.paymentMethod()),
                 row.enteredBy(), row.exitedBy(), row.hasReceipt() ? "Sí" : "No");
         } while (page.page() < page.totalPages());

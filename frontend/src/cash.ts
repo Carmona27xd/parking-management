@@ -1,8 +1,9 @@
-export interface Quote {
+import type { VehicleDetails } from './vehicle'
+export interface Quote extends VehicleDetails {
   stayId: number; plate: string; enteredAt: string; quotedAt: string
   hourlyRate: number; billedHours: number; amount: number
 }
-export interface Receipt {
+export interface Receipt extends VehicleDetails {
   id: number; stayId: number; shiftId: number; username: string; plate: string
   enteredAt: string; paidAt: string; hourlyRate: number
   method: 'CASH' | 'CARD'; amount: number; received: number; change: number

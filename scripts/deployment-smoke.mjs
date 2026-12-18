@@ -61,7 +61,7 @@ async function post(path, body, status = 200) {
 const rejected = await request('/api/parking/stays', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"plate":"TLS123"}' })
 assert.equal(rejected.status, 403)
 const shift = await post('/api/parking/cash/shifts', { openingCash: 100 }, 201)
-const stay = await post('/api/parking/stays', { plate: 'TLS123' }, 201)
+const stay = await post('/api/parking/stays', { brand: 'Nissan', model: 'Versa', color: 'Azul', plate: 'TLS123' }, 201)
 const quote = JSON.parse((await request(`/api/parking/stays/${stay.id}/quote`)).text)
 const paid = await post(`/api/parking/stays/${stay.id}/exit`, { method: 'CASH', expectedAmount: quote.amount, received: quote.amount + 10 })
 assert.equal(paid.receipt.change, 10)

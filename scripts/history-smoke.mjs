@@ -27,7 +27,7 @@ const prefix = 'H' + randomInt(10000, 100000)
 const stays = []
 try {
   for (let i = 0; i < 23; i++) {
-    const stay = await request('/api/parking/stays', { plate: prefix + String(i).padStart(2, '0') }, 201)
+    const stay = await request('/api/parking/stays', { brand: 'Nissan', model: 'Versa', color: 'Azul', plate: prefix + String(i).padStart(2, '0') }, 201)
     stays.push(stay)
     if (i < 22) {
       const quote = await request(`/api/parking/stays/${stay.id}/quote`)

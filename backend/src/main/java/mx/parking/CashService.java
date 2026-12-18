@@ -20,7 +20,7 @@ public class CashService {
                         OffsetDateTime closedAt, BigDecimal countedCash, long paymentCount,
                         BigDecimal cashTotal, BigDecimal cardTotal, BigDecimal expectedCash, BigDecimal difference) {}
     public record PaymentInput(String method, BigDecimal received, BigDecimal expectedAmount) {}
-    public record Receipt(long id, long stayId, long shiftId, String username, String plate,
+    public record Receipt(long id, long stayId, long shiftId, String username, String plate, String brand, String model, String color,
                           OffsetDateTime enteredAt, OffsetDateTime paidAt, BigDecimal hourlyRate,
                           String method, BigDecimal amount, BigDecimal received, BigDecimal change) {}
     public record Checkout(ParkingService.Stay stay, Receipt receipt) {}
@@ -115,7 +115,7 @@ public class CashService {
     @Transactional(readOnly = true)
     public Receipt receipt(long stayId) {
         return db.sql("""
-            SELECT p.id, p.stay_id, p.shift_id, u.username, s.plate, s.entered_at, p.paid_at,
+            SELECT p.id, p.stay_id, p.shift_id, u.username, s.plate, s.brand, s.model, s.color, s.entered_at, p.paid_at,
                 s.hourly_rate, p.method, p.amount, p.received, p.change
             FROM payment p JOIN stay s ON s.id = p.stay_id JOIN app_user u ON u.id = p.user_id WHERE p.stay_id = :stay
             """).param("stay", stayId).query(Receipt.class).optional()

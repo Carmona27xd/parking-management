@@ -34,6 +34,9 @@ it('registra una entrada y una salida y actualiza el panel', async () => {
   expect(view.text()).toContain('0 / 12')
 
   await view.get('#plate').setValue('ABC-123')
+  await view.get('#brand').setValue('Nissan')
+  await view.get('#model').setValue('Versa')
+  await view.get('#color').setValue('Azul')
   await view.get('form').trigger('submit')
   await flushPromises()
 

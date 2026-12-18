@@ -39,6 +39,14 @@ La carga conserva los datos existentes, las contraseñas y la configuración del
 
 Este servicio pertenece exclusivamente al Compose local, exige el usuario local de PostgreSQL con privilegios de superusuario y no está disponible en `compose.production.yaml`. No se ejecuta automáticamente ni mediante migraciones Flyway.
 
+## Identidad del vehículo
+
+En **Registrar entrada**, escribe la placa y pulsa **Buscar por placa** para recuperar la última marca, modelo y color conocidos. Revisa o completa los tres campos antes de registrar la entrada. Si corriges la placa, vuelve a buscar para evitar asociar los datos de otro vehículo.
+
+Cada entrada requiere los cuatro campos. Por ejemplo, `POST /api/parking/stays` acepta `{"plate":"ABC-123","brand":"Nissan","model":"Versa","color":"Azul"}`. La consulta `GET /api/parking/vehicles?plate=ABC123` utiliza la misma normalización de placa. Una nueva visita actualiza la ficha sin modificar las visitas anteriores.
+
+Flyway V8 vincula las estancias existentes por placa y deja los detalles desconocidos en blanco. En local, volver a ejecutar el seeder completa los datos ficticios de las estancias de demostración anteriores a V8.
+
 ## Usuarios y auditoría
 
 Todas las operaciones de la API requieren sesión. Las contraseñas se almacenan con BCrypt; las operaciones que modifican datos requieren un token CSRF. El cierre de sesión invalida la sesión del servidor.
@@ -49,7 +57,7 @@ Todas las operaciones de la API requieren sesión. Las contraseñas se almacenan
 
 La pantalla del administrador permite crear cuentas y asignarles un rol. Cada entrada y salida guarda el usuario responsable y un evento de auditoría dentro de la misma transacción. La creación de usuarios también se audita; los intentos de acceso exitosos y fallidos se guardan en `login_event`. Las estancias previas conservan sus responsables vacíos. La edición, desactivación y recuperación de contraseñas quedan para una entrega posterior.
 
-Registra `ABC-123`, comprueba que baja la disponibilidad, abre tu turno de caja y selecciona **Registrar salida**. Revisa el importe, captura el pago y confirma la salida. La app guarda la estancia, el pago y el responsable en PostgreSQL. El sistema empieza con 12 plazas y una cuota de 25 MXN por hora iniciada, con mínimo de una hora.
+Registra `ABC-123` con marca, modelo y color, comprueba que baja la disponibilidad, abre tu turno de caja y selecciona **Registrar salida**. Revisa el importe, captura el pago y confirma la salida. La app guarda la estancia, el pago y el responsable en PostgreSQL. El sistema empieza con 12 plazas y una cuota de 25 MXN por hora iniciada, con mínimo de una hora.
 
 `docker compose down` detiene los servicios y conserva la base de datos.
 
