@@ -14,19 +14,23 @@ public class AdminBootstrap implements ApplicationRunner {
     private final JdbcClient db;
     private final PasswordEncoder encoder;
     private final String password;
+    private final boolean required;
 
     public AdminBootstrap(
             JdbcClient db,
             PasswordEncoder encoder,
-            @Value("${PARKING_ADMIN_PASSWORD:}") String password) {
+            @Value("${PARKING_ADMIN_PASSWORD:}") String password,
+            @Value("${parking.bootstrap.required:false}") boolean required) {
         this.db = db;
         this.encoder = encoder;
         this.password = password;
+        this.required = required;
     }
 
     @Override
     public void run(ApplicationArguments args) {
         if (password.isEmpty()) {
+            if (required) throw new IllegalStateException("Production requires an administrator bootstrap secret.");
             return;
         }
 

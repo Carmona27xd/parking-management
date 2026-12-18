@@ -3,6 +3,10 @@
 **/dist/
 /frontend/.stryker-tmp/
 .env
+.env.*
+!.env.*.example
+/deploy/secrets/
+/backups/
 /work/
 /outputs/
 hs_err_pid*.log

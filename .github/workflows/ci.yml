@@ -10,6 +10,15 @@ permissions:
   contents: read
 
 jobs:
+  deployment-setup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify production topology, local TLS and backup restoration
+        run: sh scripts/deployment-check.sh
   frontend-mutations:
     runs-on: ubuntu-latest
     defaults:

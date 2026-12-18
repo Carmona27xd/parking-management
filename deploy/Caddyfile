@@ -1,0 +1,11 @@
+{
+    email {$PARKING_ACME_EMAIL}
+    skip_install_trust
+}
+
+{$PARKING_DOMAIN} {
+    encode zstd gzip
+    reverse_proxy web:80 {
+        header_up -Forwarded
+    }
+}
