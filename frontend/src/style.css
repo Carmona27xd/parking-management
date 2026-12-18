@@ -53,3 +53,69 @@ tr:last-child td { border: 0; }
 .vehicle-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); gap: 12px; margin: 16px 0; }
 .vehicle-fields input { display: block; width: 100%; margin-top: 6px; font-weight: 400; }
 .vehicle-info { display: block; color: #476073; overflow-wrap: anywhere; }
+
+@media screen {
+  :root {
+    color: #123c5c;
+    background: radial-gradient(ellipse at 12% 5%, #ffffffcc, transparent 40%),
+      radial-gradient(ellipse at 95% 90%, #a9f4df80, transparent 50%),
+      linear-gradient(#ade4fc, #edfaff 65%, #d4edf9) fixed;
+  }
+  .topbar {
+    background: linear-gradient(175deg,#ffffff60,transparent 60%), linear-gradient(#90e5ff,#53c5f5 48%,#31b3ed 50%,#73d9fc);
+    color: #073c63;
+    border-bottom: 1px solid #fff;
+    box-shadow: 0 3px 14px #137ca732;
+  }
+  .brand { font-size: 1.2rem; text-shadow: 0 1px white; }
+  .brand span, .tiles span {
+    background: linear-gradient(#ffffffa6, #ffffff20 48%, transparent 50%, #ffffff45), #0777cc;
+    color: white;
+    border: 1px solid #ffffffdb;
+    box-shadow: inset 0 -3px 6px #00366035, 0 3px 6px #11446d29;
+    text-shadow: 0 1px 3px #125286;
+  }
+  .brand span { width: 40px; height: 40px; border-radius: 12px; font-size: 1.6rem; }
+  .session-actions { font-size: .94rem; overflow-wrap: anywhere; }
+  button { background: linear-gradient(#1285c4,#06649d); border-color: #096aa2; }
+  button.secondary { color: #075582; border-color: #79bdde; background: linear-gradient(white,#def5ff); }
+  .back { margin-bottom: 16px; }
+  h1 { font-size: clamp(1.65rem,4vw,2.15rem); text-shadow: 0 1px white; }
+  h1:focus { outline: none; }
+  .panel, .tiles button, .summary > div {
+    border: 1px solid white;
+    border-radius: 18px;
+    background: linear-gradient(#fffffff5,#f2fbffdc);
+    color: #123c5c;
+    box-shadow: 0 5px 15px #04528c14, 0 1px 2px #04528c2b;
+  }
+  .summary { margin-bottom: 24px; }
+  .summary > div { background: linear-gradient(150deg,#f6fdff,#bce7ff); font-weight: 600; }
+  .summary > div:first-child { background: linear-gradient(150deg,#f1fff7,#a0efd5); color: #075b49; }
+  .summary > div:last-child { background: linear-gradient(150deg,#fff,#d6e2ff); }
+  .tiles { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; }
+  .tiles button { display: flex; align-items: center; text-align: left; gap: 14px; padding: 21px 16px; }
+  .tiles button:hover { border-color: #59bdea; background: linear-gradient(white,#d9f5ff); box-shadow: 0 5px 15px #1474ae32; }
+  .tiles b { margin-left: auto; color: #4084ab; font-size: 1.5rem; }
+  .tiles span { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 15px; }
+  .tiles svg { width: 28px; fill: none; stroke: white; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
+  .login-panel { margin-top: 5vh; }
+  .login-panel button { width: 100%; }
+  @media (max-width: 860px) {
+    .tiles { grid-template-columns: repeat(2,1fr); }
+    .shell { padding-inline: 14px; }
+  }
+  @media (max-width: 640px) {
+    .session-actions { width: 100%; justify-content: space-between; }
+    .tiles, .summary { gap: 9px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .summary > div { padding: 12px; font-size: .85rem; }
+    .summary strong { font-size: 1.35rem; }
+    .summary > div:last-child { grid-column: span 2; display: flex; align-items: center; justify-content: space-between; }
+    .tiles button { flex-direction: column; text-align: center; padding: 14px 5px; gap: 8px; font-size: .9rem; }
+    .tiles b { display: none; }
+    .panel { padding: 14px; }
+    .history-pagination { flex-wrap: wrap; }
+  }
+}
+
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
